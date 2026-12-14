@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 2c57a9d2a8b419a3cfcaa3ff55841347e22472b7)
 # ROADMAP — cgfn Frontier-Fragen
 
 ## Erledigt / etabliert
@@ -48,6 +47,8 @@ sequentielle Tasks, Messung der FTLE-Drift pro Task, Korrelation mit Loss-Einbru
 
 > **Paper-Radar 2026-10-19:** [arXiv:2610.09958](https://arxiv.org/abs/2610.09958) ("Force without transmission") zeigt: einmal kollapster Rang ist durch zusaetzliche Repraesentations-Loss-Terme NICHT reparierbar — der Gradient-PFAD ist blockiert, nicht die Korrektur-Kraft; nur Pfad-Reparatur (Skip) oder LR-Burst oeffnet ihn, und der Loss bleibt danach trotzdem erhoht. → F3-Hypothese: Plasticity-Loss am CT-RNN koennte ebenfalls ein Pfad- statt Kraft-Problem sein. Diagnose-Erweiterung: Gradient-Fluss pro Unit (norm dL/dW-Spalten) neben dormancy/rank/d_eff loggen.
 
+> **Paper-Radar 2026-12-14:** [arXiv:2611.40882](https://arxiv.org/abs/2611.40882) (Asymmetric Activations Keep Sinking Preactivations, "kunekune"): konkreter Plasticity-Loss-Mechanismus — asymmetrische Aktivierungen senken Preactivations systematisch ab, Derivativerfall und Unit-Linearisierung folgen. Für F3 als Mechanismus-Test nutzbar: das CT-RNN mit symmetrischem, nullmittigem tanh sollte diesen Pfad NICHT zeigen — ein Kontrastarm mit asymmetrischer Aktivierung (z.B. GELU/LeakyReLU im tanh-Zweig) isoliert, wieviel Plasticity Loss am CT-RNN aktivierungs-symmetriegetrieben ist.
+
 ### F4 — Robustheit gegen Rauschen & Verteilungs-Shift  *(implementiert: `experiments/f4_noise.py`, `.github/workflows/frontier_f4f6.yml` — freitags 03:00 UTC + manuell)*
 Ist der Sweet-Spot auch unter Eingangs-Rauschen / Distribution-Shift optimal? (Anschluss an `tau_robustness_results.txt`, aber mit systematischem Noise-Sweep.)
 Design: Training noisy (additives Gauß auf Input, sigma-Sweep), Evaluation clean — misst, ob tau*(min clean loss) mit sigma driftet (FTLE-Kalibrierung überträgt sich oder nicht).
@@ -64,6 +65,8 @@ Implementierung: Chaos-Kriterium `tau·g·sqrt(Q) > 1` (nach tau-Zeitreskalierun
 
 > **Paper-Radar 2026-10-12:** [arXiv:2610.12426](https://arxiv.org/abs/2610.12426) (Clark) berechnet das vollständige Lyapunov-Spektrum random-asymmetrischer RNNs exakt via Cavity-Methode (N→∞, extensives Chaos). → F6: direkter analytischer Referenzpunkt für `g·sqrt(Q)=1`; Jacobi-SVD-Pipeline so erweitern, dass neben FTLE_max das gesamte Spektrum gegen die Cavity-Vorhersage gestellt wird. ✔ umgesetzt in `compare_spectrum()`.
 
+> **Paper-Radar 2026-12-14:** [arXiv:2612.02211](https://arxiv.org/abs/2612.02211) (Unified Dynamical Mean-Field Theory for Local Structures in Random Neural Networks): DMFT, die lokale Motive (statt nur Bulk g·sqrt(Q)) randomer RNNs behandelt; Motiv-Staerke verschiebt Korrelations-Zeitskalen teils NICHT-monoton. Für F6/F7: die Mean-Field-Luecke (Bulk unterschaetzt Chaos nahe dem Ursprung) bekommt eine dritte Erklärungsdimension neben Nicht-Normalität — lokale Konnektivitäts-Struktur. Falls F7-Misses auch bei kappa≈1 bleiben, als Motiv-Kovariate in cavity.py pruefen.
+
 
 ### F7 — Spectral Ruler: Kritikalitaet aus der Gewichtsmatrix  *(implementiert: `src/cgfn/cavity.py` erweitert, `experiments/f7_spectral.py`, `.github/workflows/frontier_f7.yml` — samstags 03:00 UTC + Marker-Commit `.trigger/f7`)*
 Motiviert durch den F6-Befund (Spektrum-Korrelation 0.88–1.00; Kriterium einseitig exakt, alle 21 Misses konservativ bei kleinem Q): DREI konkurrierende Chaos-Regeln aus W allein —
@@ -71,7 +74,7 @@ Motiviert durch den F6-Befund (Spektrum-Korrelation 0.88–1.00; Kriterium einse
 **Ziel-Claim ("Durchbruch"):** Wenn (b) gewinnt, ist der Sweet-Spot geschlossen berechenbar — `tau* ~ 1/Re lambda_max(W)` — Hyperparameter-Kalibrierung ohne Rollout. Die F6-Luecke waere dann kein Widerspruch zur Mean-Field-Theorie, sondern deren praegnantere spektrale Verfeinerung (Bulk vs. spektraler Rand nicht-normaler Matrizen).
 *Hygiene-Notiz:* Run 1 von `frontier_f7` war rot, weil `tests/test_f4f6.py` die Rückgabe von `chaos_criterion` auf exakte Key-Gleichheit prüfte und F7 die Keys erweitert hat — Test auf Subset-Prüfung umgestellt (gleicher Commit wie F8/F9).
 
-### F8 — Ruler-Anwendung: Wo funktioniert der Spectral Ruler wirklich?  *(implementiert: `src/cgfn/ruler.py`, `experiments/f8_ruler.py`, `.github/workflows/frontier_f8f9.yml` — sonntags 03:00 UTC + Marker-Commit `.trigger/f8f9`)*
+### F8 — Ruler-Anwendung: Wo funktioniert der Spectral Ruler wirklich?  *(implementiert: `src/cgfn/ruler.py`, `experiments/f8_ruler.py`, `.github/workflows/frontier_f8f9.yml` — sonntags 03:00 UTC + Marker `.trigger/f8f9`)*
 Der Spectral Ruler wird vom Diagnose-Tool zum getesteten Instrument: Checkpoint-Sweep über das Training — pro Checkpoint `spectral_report()` + gemessenes FTLE-Vorzeichen.
 Zwei Fragen: (1) **Regel-Güte**: Welche Chaos-Regel (MF/Eig/SV) trifft das FTLE-Vorzeichen zu jedem Trainingszeitpunkt, und wo genau versagt Mean-Field (Kartierung der F6-Lücke)? (2) **Kritikalitäts-Drift**: Wandert Re lambda_max(W) im Training Richtung 1/tau („Training findet Kritikalität von selbst")? — das wäre die stärkste Form des Durchbruch-Claims: die Lernregel selbst ist ein Kritikalitäts-Regler.
 Diagnose-Output des Tools pro Netz: Phase (chaotisch/transient/subkritisch), Sweet-Spot-Vorhersage ohne Rollout, Stabilitätsrand, kappa, Q, d_eff-Ratio, dormant-Anteil (Plasticity-Frühwarnung).
@@ -182,7 +185,7 @@ Jede positive Hypothese wird zu einem eigenen F-Experiment mit Statistik-Aufstoc
 
 **F17-Batterie-Befund (2026-10-13, Lauf 1) — 1 Gewinner, 2 saubere Widerlegungen, 1 Maybe:**
 - **(A) FELD-GESETZ GEWINNT: mittlerer |Fehler| 0.172 (F10-Skalar: 0.91) — SCHWELLE <0.2 ERREICHT.** Die Pro-Unit-sech^2-Iteration sagt die getriebene Benettin-Kante aus W + Treib-Statistik OHNE Rollout voraus — 5x besser als F10. FEINSTRUKTUR: bei kappa<5 fast exakt (|err| ~0.02-0.08!), bei kappa>=8 systematische VERSchätzung (-0.3..-0.6: Feld-Linearisierung verpasst das transiente Wachstum — exakt die F11-Physik, jetzt quantifiziert als Grenze des Gesetzes). Vorzeichen-Einheit 17/24 (F10: ~50%). => F18: Feld-Gesetz + Transienten-Term (Kreiss-Konstante/Pseudospektren-Schranke) — der Weg zum GESCHLOSSENEN GESETZ ist offen.
-- **(B) GRADIENTEN-MECHANISMUS WIDERLEGT (in dieser Form):** corr(dlam_max, ||dW||) = -0.42, kumulativer dlam NEGATIV (-0.19, beide Seeds) — SGD drueckt hier VOM Rand WEG, nicht hin. "Training -> Kante von unten" ist KEIN erzwungener Gradienten-Mechanismus (wenigstens nicht auf sinus_memory/CT) — konsistent mit F16 (CT sinkt kappa von selbst). Richtung abgeschlossen; alternative Mechanismen (Selektion statt Drift: Netze nahe Kante lernen schneller und dominieren) nur bei Bedarf.
+- **(B) GRADIENTEN-MECHANSIMUS WIDERLEGT (in dieser Form):** corr(dlam_max, ||dW||) = -0.42, kumulativer dlam NEGATIV (-0.19, beide Seeds) — SGD drueckt hier VOM Rand WEG, nicht hin. "Training -> Kante von unten" ist KEIN erzwungener Gradienten-Mechanismus (wenigstens nicht auf sinus_memory/CT) — konsistent mit F16 (CT sinkt kappa von selbst). Richtung abgeschlossen; alternative Mechanismen (Selektion statt Drift: Netze nahe Kante lernen schneller und dominieren) nur bei Bedarf.
 - **(C) HORIZONT-DIAL WIDERLEGT:** s*(lag) = 0.5 fuer ALLE lags (konstant, nicht monoton) — kappa-Optimum ist NICHT vom Task-Horizont abhaengig. Aber Nebenbefund bestaetigt F12: moderates s=0.5 schlaegt s=0 auf jedem lag (MC 3.34 vs 2.52 bei L=32). Kein Dial, aber die "moderate Nicht-Normalitaet hilft"-Aussage ist jetzt horizont-robust.
 - **(D) Kante(sigma): schwaches Signal, kein Gesetz:** Benettin-Kante wandert moderat mit Treib-Skala (-0.32 -> -0.10 bei seed 0; seed 1 nicht-monoton mit Minimum bei sigma~0.2 — saettigungsgetrieben). Feld-Vorhersage traekt Richtung bei kleinem sigma, weicht bei grossem ab. Kein sauberes edge(sigma)-Gesetz auf diesem Gitter; parken bis F18 die Vorhersage schaerft.
 **Eskalation: F18 = (A) mit Transienten-Korrektur + Statistik-Aufstockung (mehr Seeds, kappa-Gitter feiner im kritischen Bereich 4-10) — das ist der Durchbruchs-Kandidat: ein geschlossenes, roll-out-freies Design-Gesetz mit quantifizierter Gueltigkeitsgrenze.**
@@ -231,7 +234,7 @@ F21 entscheidet, ob der Homeostat-Ansatz richtig ist; F22 verfeinert ihn: durchg
 
 ## Reichweite & Einordnung (Allgemeingueltigkeit der Experimente)
 
-Damit die Ergebnisse paper-fest EINORDENBAR sind, wird explizit getrennt, was generisch ist und was modellspezifisch:
+Damit die Ergebnisse paper-fest EINORDNENBAR sind, wird explizit getrennt, was generisch ist und was modellspezifisch:
 - **Generisch (der Messvertrag):** driven_lyap misst J_t = dz_{t+1}/dz_t exakt entlang der getriebenen Trajektorie + diskreter Benettin-QR — funktioniert fuer JEDEN differentierbaren Schritt-Operator (GRU/LSTM/coRNN/CT-RNN, transformer-artige Zellzustands-Maps). Keine Aktivierungs-, Verteilungs- oder Architektur-Annahme. Diese Ebene ist die Allgemeingueltigkeits-Ebene der Methodik.
 - **Modellfamilien-Spezifisch (die Befunde):** F11-Zahlen (5/12, 58/67%, corr +0.51) gelten zunaechst fuer tanh-CT-RNNs mit unserem RK2-Schema. F13 testet die Generalisierung auf GRU/coRNN; erst positive Uebertragung macht den Artefakt-Claim branchenweit. F12-Ressourcen-These gilt fuer Reservoir-Setting (frozen W) — Uebertragung auf end-to-end-training ist F13b/F14.
 - **Literatur-Anbindung:** MC nach Jaeger (2001) — dasselbe Mass wie die Reservoir-Literatur (direkt vergleichbar); Benettin-QR nach Engelken et al. (Standard-Lyapunov); Design-Kriterium rho(W)<1 — dasselbe wie Jaeger/Lukoesevic-Praxis. Jede Zahl im Paper hat damit einen bekannten Ankerpunkt, kein privates Mass.
@@ -258,4 +261,3 @@ F9 ist damit der „externe Anker": Wenn Ruler-Vorhersage und gemessenes Verhalt
 - Result-TXTs bleiben als Referenz im Repo; neue Experimente schreiben nach `results/` (siehe `experiments/scaling.py`).
 - Jedes Experiment: argparse-Parameter + Seeds im Log, damit Runs vergleichbar bleiben.
 - CI (`smoke.yml`) sichert, dass die Bibliothek nach jedem Push noch läuft; `tests/test_f4f6.py` deckt continuous/cavity ab, `tests/test_f8f9.py` design/ruler.
-"}}]
