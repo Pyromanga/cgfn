@@ -1,0 +1,157 @@
+package dev.flowtap.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import dev.flowtap.model.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** Speichert Scripts als JSON-Dateien und Templates als PNG. Alles liegt im App-Ordner. */
+object Store {
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+
+    private lateinit var app: Context
+    private lateinit var scriptDir: File
+    private lateinit var tplDir: File
+    private val tplCache = HashMap<String, Bitmap>()
+
+    private val _scripts = MutableStateFlow<List<Script>>(emptyList())
+    val scripts: StateFlow<List<Script>> = _scripts
+
+    private val _currentId = MutableStateFlow("")
+    val currentScriptId: StateFlow<String> = _currentId
+
+    private val _projection = MutableStateFlow(false)
+    /** true = MediaProjection (schnell), false = Bedienungshilfe-Screenshot (ohne Dialog, ab Android 11) */
+    val useProjection: StateFlow<Boolean> = _projection
+
+    private val prefs get() = app.getSharedPreferences("flowtap", Context.MODE_PRIVATE)
+
+    fun init(ctx: Context) {
+        if (::app.isInitialized) return
+        app = ctx.applicationContext
+        scriptDir = File(app.filesDir, "scripts").also { it.mkdirs() }
+        tplDir = File(app.filesDir, "templates").also { it.mkdirs() }
+        _currentId.value = prefs.getString("current", "") ?: ""
+        _projection.value = prefs.getBoolean("projection", android.os.Build.VERSION.SDK_INT < 30)
+        reload()
+    }
+
+    private fun reload() {
+        val list = scriptDir.listFiles { f -> f.extension == "json" }.orEmpty().mapNotNull {
+            runCatching { json.decodeFromString<Script>(it.readText()) }.getOrNull()
+        }
+        _scripts.value = list.sortedBy { it.name.lowercase() }
+    }
+
+    fun setCurrent(id: String) {
+        _currentId.value = id
+        prefs.edit().putString("current", id).apply()
+    }
+
+    fun setProjection(v: Boolean) {
+        _projection.value = v
+        prefs.edit().putBoolean("projection", v).apply()
+    }
+
+    fun get(id: String): Script? = _scripts.value.firstOrNull { it.id == id }
+
+    fun save(s: Script) {
+        val n = s.copy(updated = System.currentTimeMillis())
+        File(scriptDir, "${n.id}.json").writeText(json.encodeToString(n))
+        _scripts.update { l -> (l.filter { it.id != n.id } + n).sortedBy { it.name.lowercase() } }
+    }
+
+    fun delete(id: String) {
+        File(scriptDir, "$id.json").delete()
+        _scripts.update { l -> l.filter { it.id != id } }
+        if (_currentId.value == id) setCurrent("")
+    }
+
+    fun duplicate(id: String): Script? {
+        val s = get(id) ?: return null
+        val c = s.copy(id = newId(), name = s.name + " (Kopie)")
+        save(c)
+        return c
+    }
+
+    // ---------- Templates ----------
+
+    fun saveTemplate(bmp: Bitmap): String {
+        val id = newId()
+        File(tplDir, "$id.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        tplCache[id] = bmp
+        return id
+    }
+
+    fun template(id: String): Bitmap? {
+        tplCache[id]?.let { return it }
+        val f = File(tplDir, "$id.png")
+        if (!f.exists()) return null
+        val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+            ?: return null
+        tplCache[id] = bmp
+        return bmp
+    }
+
+    fun listTemplates(): List<String> =
+        tplDir.listFiles { f -> f.extension == "png" }.orEmpty().sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
+
+    // ---------- Export / Import (ZIP: scripts/*.json + templates/*.png) ----------
+
+    fun export(root: Script, out: OutputStream) {
+        val scripts = LinkedHashMap<String, Script>()
+        fun collect(s: Script) {
+            if (scripts.containsKey(s.id)) return
+            scripts[s.id] = s
+            s.calledScripts().mapNotNull { get(it) }.forEach { collect(it) }
+        }
+        collect(root)
+        ZipOutputStream(out).use { zip ->
+            val tpls = HashSet<String>()
+            scripts.values.forEach { s ->
+                zip.putNextEntry(ZipEntry("scripts/${s.id}.json"))
+                zip.write(json.encodeToString(s).toByteArray())
+                zip.closeEntry()
+                tpls += s.allTemplates()
+            }
+            tpls.forEach { id ->
+                val f = File(tplDir, "$id.png")
+                if (f.exists()) {
+                    zip.putNextEntry(ZipEntry("templates/$id.png"))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /** @return Anzahl importierter Scripts */
+    fun import(input: InputStream): Int {
+        var n = 0
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                val name = e.name.substringAfterLast('/')
+                if (e.name.startsWith("scripts/") && name.endsWith(".json")) {
+                    runCatching { json.decodeFromString<Script>(zip.readBytes().decodeToString()) }
+                        .getOrNull()?.let { save(it); n++ }
+                } else if (e.name.startsWith("templates/") && name.endsWith(".png") && !name.contains("..")) {
+                    File(tplDir, name).outputStream().use { zip.copyTo(it) }
+                    tplCache.remove(name.removeSuffix(".png"))
+                }
+            }
+        }
+        return n
+    }
+}

@@ -1,0 +1,137 @@
+# FlowTap
+
+Tasker-artige Automatisierung für Android **ohne Root** – gebaut für Spiele.
+Schwebendes Flyover (wie bei Game Guardian), Scripts per Klick zusammenbauen, Bilderkennung, Pixelfarben, OCR, Variablen, Schleifen, Watcher.
+
+Kotlin + Jetpack Compose · AccessibilityService (Taps/Swipes/Overlay/Screenshot) · OpenCV (Template Matching) · ML Kit (OCR)
+
+> Status: Erste lauffähige Version (v0.1). Der Code wurde ohne Android-Toolchain geschrieben und noch nicht auf einem Gerät getestet –
+> wenn der Build meckert oder etwas komisch läuft: Fehlermeldung/Log kopieren und fixen lassen. Das ist normal bei einem ersten Wurf.
+
+---
+
+## 1. APK bauen
+
+### Variante A – GitHub Actions (keine lokale Installation nötig)
+1. Neues (privates) GitHub-Repo anlegen, diesen Ordner hochpushen (Branch `main`).
+2. Tab **Actions** → Workflow „Build APK“ läuft automatisch (oder „Run workflow“).
+3. Nach ~5 Min. unter dem Run bei **Artifacts** `FlowTap-debug-apk` herunterladen, entpacken, `app-debug.apk` aufs Handy.
+
+### Variante B – Android Studio
+Ordner öffnen → warten bis Gradle synchronisiert hat → **Build → Build APK(s)** → `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Variante C – Kommandozeile
+JDK 17 + Android SDK (`ANDROID_HOME`) vorhanden? Dann: `./gradlew assembleDebug`
+
+Die APK ist nur für **arm64** (praktisch jedes Handy seit ~2017) gebaut, damit sie klein bleibt. Für Emulator in `app/build.gradle.kts` bei `abiFilters` `"x86_64"` ergänzen.
+
+---
+
+## 2. Einrichtung auf dem Handy (einmalig)
+
+1. APK installieren (Installation aus unbekannten Quellen erlauben).
+2. FlowTap öffnen → Karte **1. Bedienungshilfe** → *Einstellungen* → *Installierte Apps/Heruntergeladene Apps* → **FlowTap** → einschalten.
+   - Wenn der Schalter **ausgegraut** ist (Android 13+ bei sideloaded Apps): *App-Info* öffnen → oben rechts ⋮ → **Eingeschränkte Einstellungen zulassen** → nochmal zur Bedienungshilfe.
+3. Sobald aktiv, erscheint der runde **FT**-Punkt über allem. (Keine „Über anderen Apps einblenden“-Berechtigung nötig, das Overlay hängt an der Bedienungshilfe.)
+4. Karte **2. Bildschirm erfassen** – zwei Modi:
+   | Modus | Vorteil | Nachteil |
+   |---|---|---|
+   | **Ohne Dialog** (Standard ab Android 11) | nichts einzurichten | max. ca. 3 Screenshots/s (Android-Limit) |
+   | **Schnell (MediaProjection)** | viele FPS | Dialog „Bildschirm aufnehmen“ nach jedem Neustart des Dienstes, Benachrichtigung |
+
+   Für Klick-Spiele reicht „Ohne Dialog“ meist völlig.
+
+---
+
+## 3. Erstes Script in 2 Minuten (Beispiel: „Werbung wegklicken & Start drücken“)
+
+1. Spiel öffnen. FT-Punkt antippen → Panel klappt auf.
+2. **🖼 Bild** → Rahmen um den Button ziehen (z. B. „Start“). Fertig: Das Bild ist gespeichert, es wurde automatisch ein Suchbereich um die Fundstelle gesetzt (schnell!) und ein Selbsttest zeigt den Score (sollte ≈ 1.00 sein).
+3. Wieder **🖼 Bild** für weitere Buttons, **＋ Tap** für feste Punkte, **⇢ Swipe** für Wischen.
+4. **▶ Start** → das Script läuft. Den roten **■**-Punkt antippen = sofort Stopp.
+5. In FlowTap (App) → Script → **Bearbeiten**: Reihenfolge ändern, Wartezeiten, Schleifen, Wenn/Sonst usw.
+
+Alternativ **● Rec**: Du spielst einfach, FlowTap zeichnet Taps/Swipes/Long-Press **mit den Pausen dazwischen** auf (die Gesten werden an das Spiel durchgereicht, es läuft normal weiter). Beenden mit „■ Aufnahme beenden“.
+
+---
+
+## 4. Die Goodies (was „smart“ ist)
+
+| Feature | Was es macht |
+|---|---|
+| **Auto-Suchbereich (ROI)** | Beim Aufnehmen eines Bilds wird der Suchbereich automatisch auf die Umgebung der Fundstelle begrenzt → viel schneller, weniger Fehltreffer. Manuell änderbar, oder „Ganzer Bildschirm“. |
+| **Eingefrorener Picker** | Beim Aufnehmen wird ein Screenshot eingefroren, dann wählst du darauf – kein Treffen von bewegten Zielen. |
+| **Selbsttest + 🔍 Scan** | Zeigt für alle Bilder deines Scripts den aktuellen Score auf dem aktuellen Bildschirm → Schwellwert gezielt einstellen. |
+| **🔤 Text-Aufnahme (OCR)** | Rahmen um Text ziehen → FlowTap liest ihn und baut „Warte bis Text … erscheint“ selbst. Auch **Zahl lesen → Variable** (z. B. Ausdauer) + Variablen-Bedingungen. |
+| **🎨 Pixel-Check** | Punkt wählen → Farbe wird übernommen (mit Toleranz). Super für „Ladebalken voll“, „Button ist grün“. |
+| **Watcher** | Hintergrundregeln, die während des Laufs geprüft werden: „Wenn Popup-X sichtbar → tippen“. Fangen unerwartete Dialoge ab, ohne dass du sie in jeden Flow einbauen musst. |
+| **Flows kombinieren** | Schritt **„Anderes Script ausführen“**: baue kleine Bausteine („Täglich einsammeln“, „Zurück zum Hauptmenü“) und rufe sie aus größeren Scripts auf. |
+| **Export / Import** | Script → *Export* erzeugt eine ZIP (Script + alle aufgerufenen Scripts + alle Bilder). Auf anderem Gerät *Import*. |
+| **Auto-Auswahl pro App** | **📎 App binden**: Script wird automatisch ausgewählt, sobald das Spiel im Vordergrund ist. |
+| **Humanizer** | Zufälliger Tap-Versatz (px) und Zeit-Jitter (%), pro Script einstellbar. Plus „+ zufällig bis“ je Schritt. |
+| **Sicherheitsnetze** | Max-Laufzeit pro Script, „Script beenden wenn nichts gefunden“, Stopp per Tipp auf den roten Punkt. |
+| **Relative Koordinaten** | Alles ist in % gespeichert → gleiche Ausrichtung, andere Auflösung geht. |
+
+---
+
+## 5. Schritt-Typen
+
+Tippen · Bild suchen & tippen · Wischen · Lang drücken · Warten · Warten bis (Bild/Farbe/Text/Variable/App) · Wenn/Sonst · Wiederholen (N oder endlos) · Solange · Schleife verlassen · Anderes Script · Variable setzen/erhöhen · Zahl lesen (OCR) · Zurück · Home · App starten · Log (`{variable}` wird ersetzt) · Script beenden
+
+Jede Bedingung kann mit **„Umkehren (NICHT)“** negiert werden. So baust du z. B. „solange *nicht* Bild ‚Fertig‘ sichtbar → tippen“.
+
+**Typisches Grind-Muster**
+```
+Wiederholen (0 = endlos)
+ ├ Bild suchen & tippen  [Kampf starten]      (max 3 s, weiter wenn nichts)
+ ├ Warten bis Bild [Sieg]                     (max 120 s)
+ ├ Bild suchen & tippen  [Weiter]
+ └ Variable erhöhen: runden += 1
+Watcher: Wenn Bild [Werbung-X] → tippen
+```
+
+---
+
+## 6. Tipps zum Tuning
+
+- **Nichts gefunden?** Flyover → **🔍 Scan** im Spiel an der Stelle, wo das Bild sichtbar ist. Score < Schwelle? → Schwelle senken (0.75–0.85) oder Bild enger/größer aufnehmen.
+- Nimm Bilder von **kontrastreichen, statischen** Teilen (Icon, Beschriftung), nicht von animierten Effekten oder wechselnden Hintergründen.
+- Nimm lieber **kleine, eindeutige** Ausschnitte statt riesiger Flächen.
+- **Suchbereich eng halten** = schneller und zuverlässiger.
+- Das Flyover selbst ist im Screenshot sichtbar. Läuft ein Script, schrumpft es zum kleinen roten Punkt – schiebe ihn aus dem Weg (an den Rand) oder nutze Suchbereiche, die ihn nicht enthalten.
+- Scripts sind **ausrichtungsabhängig** (Hoch-/Querformat getrennt aufnehmen).
+- Manche Spiele/Fenster sind `FLAG_SECURE` → Screenshot ist schwarz. Dann gehen nur feste Punkte + Wartezeiten.
+- Nach dem **Neustart des Handys** ist die Bedienungshilfe i. d. R. von selbst wieder an; bei MediaProjection muss die Erfassung neu gestartet werden.
+- Manche Hersteller (Xiaomi, Samsung, Huawei …) killen Hintergrund-Apps aggressiv: FlowTap in den Akku-Einstellungen auf „Nicht optimieren“ setzen.
+
+---
+
+## 7. Projektstruktur (zum Lernen / Erweitern)
+
+```
+app/src/main/java/dev/flowtap/
+├─ model/Model.kt      Datenmodell: Script, Step, Cond, Watcher (alles JSON-serialisierbar)
+├─ data/Store.kt       Speichern/Laden, Templates (PNG), Export/Import als ZIP
+├─ engine/
+│   ├─ Engine.kt       Interpreter (Schritte, Bedingungen, Watcher, Humanizer, Variablen)
+│   ├─ Vision.kt       OpenCV-Template-Matching + ML-Kit-OCR
+│   ├─ Device.kt       Interface: tap/swipe/screenshot (-> leicht austauschbar/testbar)
+│   └─ RunLog.kt       Log, den Overlay und App anzeigen
+├─ service/
+│   ├─ FlowAccessibilityService.kt   Gesten (dispatchGesture), Screenshot, Vordergrund-App, Runner
+│   ├─ CaptureService.kt             optionaler MediaProjection-Capture
+│   └─ Overlay.kt                    Flyover-Panel, Picker (eingefrorener Screenshot), Recorder
+└─ ui/                 Compose-Editor (Home, Script-Editor, Schritt-/Bedingungs-Dialoge)
+```
+
+**Neuen Schritt-Typ hinzufügen:** `StepType` (Model.kt) erweitern → `describe()` ergänzen → in `Engine.step()` ausführen → in `StepEditDialog` (ui/StepEditor.kt) Felder anzeigen. Die Compiler-Fehler führen dich durch alle Stellen (`when` ist überall exhaustiv).
+
+**Ideen für später:** Multi-Scale-Matching, Farb-Template statt Graustufen, „Bildschirm hat sich geändert“-Bedingung, Zeitpläne/Auto-Start, Zähler-Statistik, Script-Teilen als Link, Zufalls-Verzweigung, Tap an gefundenem Bild + Offset.
+
+---
+
+## 8. Grenzen (ehrlich)
+
+- Kein Speicher-Lesen/-Schreiben wie Game Guardian (geht nur mit Root) – FlowTap sieht nur, was auf dem Bildschirm ist.
+- Anti-Cheat/AGB: Manche Spiele erkennen aktive Bedienungshilfen oder Auto-Clicker. Nutzung auf eigene Verantwortung, am besten erst an einem Nebenaccount testen.
+- Play-Store-Richtlinien für Bedienungshilfen sind streng – für privaten Gebrauch/Sideloading egal.

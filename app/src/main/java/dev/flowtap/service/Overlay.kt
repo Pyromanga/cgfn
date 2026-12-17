@@ -1,0 +1,460 @@
+package dev.flowtap.service
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.flowtap.data.Store
+import dev.flowtap.engine.Ocr
+import dev.flowtap.engine.RunLog
+import dev.flowtap.engine.Vision
+import dev.flowtap.model.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+enum class PickMode { REGION, POINT, SWIPE }
+
+/**
+ * Das schwebende "Flyover". Laeuft als TYPE_ACCESSIBILITY_OVERLAY - dafuer ist KEINE
+ * "Ueber anderen Apps einblenden"-Berechtigung noetig, die Bedienungshilfe reicht.
+ */
+class Overlay(private val svc: FlowAccessibilityService) {
+    private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun dp(v: Int) = (v * svc.resources.displayMetrics.density).toInt()
+    private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = r.toFloat() }
+    private fun circle(color: Int) = GradientDrawable().apply { setColor(color); shape = GradientDrawable.OVAL }
+
+    private lateinit var container: LinearLayout
+    private lateinit var handle: TextView
+    private lateinit var panel: LinearLayout
+    private lateinit var scriptLabel: TextView
+    private lateinit var pkgLabel: TextView
+    private lateinit var logView: TextView
+    private lateinit var runBtn: TextView
+    private lateinit var params: WindowManager.LayoutParams
+    private var attached = false
+    private var expanded = false
+
+    // ---------- Aufbau ----------
+
+    fun show() {
+        if (attached) return
+        build()
+        wm.addView(container, params)
+        attached = true
+        observe()
+    }
+
+    fun destroy() {
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        if (attached) runCatching { wm.removeView(container) }
+        attached = false
+    }
+
+    fun toggleVisible() {
+        container.visibility = if (container.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    fun isVisible() = attached && container.visibility == View.VISIBLE
+
+    private fun btn(label: String, onClick: () -> Unit) = TextView(svc).apply {
+        text = label
+        textSize = 12f
+        setTextColor(Color.WHITE)
+        setPadding(dp(8), dp(7), dp(8), dp(7))
+        background = round(0xFF3C4043.toInt(), dp(8))
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+    }
+
+    private fun row(vararg v: View) = LinearLayout(svc).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        v.forEach { addView(it) }
+    }
+
+    private fun build() {
+        handle = TextView(svc).apply {
+            text = "FT"
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            background = circle(0xCC3949AB.toInt())
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+        }
+        scriptLabel = TextView(svc).apply {
+            setTextColor(Color.WHITE); textSize = 13f; maxLines = 1; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        pkgLabel = TextView(svc).apply { setTextColor(0xFF9AA0A6.toInt()); textSize = 10f; maxLines = 1 }
+        logView = TextView(svc).apply {
+            setTextColor(0xFFBDC1C6.toInt()); textSize = 10f
+            setPadding(dp(4), dp(4), dp(4), 0)
+        }
+        runBtn = btn("▶ Start") { toggleRun() }
+
+        panel = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = round(0xE6202124.toInt(), dp(12))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(pkgLabel)
+            addView(row(btn("◀") { cycle(-1) }, scriptLabel, btn("▶") { cycle(1) }))
+            addView(row(runBtn, btn("● Rec") { startRec() }, btn("🔍 Scan") { scan() }))
+            addView(row(btn("＋ Tap") { addTap() }, btn("🖼 Bild") { addImage(false) }, btn("⏳ Warte auf Bild") { addImage(true) }))
+            addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
+            addView(row(btn("📎 App binden") { bindApp() }, btn("🧹 Log") { RunLog.clear() }, btn("▾ Zu") { setExpanded(false) }))
+            addView(logView)
+        }
+
+        container = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(handle)
+            addView(panel)
+        }
+
+        params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = dp(8); y = dp(120)
+        }
+
+        handle.setOnTouchListener(object : View.OnTouchListener {
+            var sx = 0; var sy = 0; var tx = 0f; var ty = 0f; var moved = false
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> { sx = params.x; sy = params.y; tx = e.rawX; ty = e.rawY; moved = false }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (e.rawX - tx).toInt(); val dy = (e.rawY - ty).toInt()
+                        if (abs(dx) > dp(6) || abs(dy) > dp(6)) moved = true
+                        if (moved) { params.x = sx + dx; params.y = sy + dy; wm.updateViewLayout(container, params) }
+                    }
+                    MotionEvent.ACTION_UP -> if (!moved) onHandleTap()
+                }
+                return true
+            }
+        })
+    }
+
+    private fun observe() {
+        scope.launch { RunLog.lines.collect { logView.text = it.takeLast(5).joinToString("\n") } }
+        scope.launch {
+            Runner.running.collect { r ->
+                handle.text = if (r) "■" else "FT"
+                handle.background = circle(if (r) 0xCCD32F2F.toInt() else 0xCC3949AB.toInt())
+                runBtn.text = if (r) "■ Stop" else "▶ Start"
+                if (r) setExpanded(false)
+            }
+        }
+        scope.launch {
+            combine(Store.scripts, Store.currentScriptId) { l, id -> l.firstOrNull { it.id == id }?.name ?: "(kein Script)" }
+                .collect { scriptLabel.text = it }
+        }
+    }
+
+    private fun setExpanded(v: Boolean) {
+        expanded = v
+        panel.visibility = if (v) View.VISIBLE else View.GONE
+    }
+
+    private fun onHandleTap() {
+        if (Runner.running.value) Runner.stop() else setExpanded(!expanded)
+    }
+
+    fun onForegroundChanged(pkg: String) {
+        scope.launch {
+            pkgLabel.text = "App: $pkg"
+            if (!Runner.running.value) {
+                Store.scripts.value.firstOrNull { it.targetPackage == pkg }?.let {
+                    if (Store.currentScriptId.value != it.id) {
+                        Store.setCurrent(it.id)
+                        RunLog.add("Script automatisch gewaehlt: ${it.name}")
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Aktionen ----------
+
+    private fun cycle(d: Int) {
+        val l = Store.scripts.value
+        if (l.isEmpty()) return
+        val i = l.indexOfFirst { it.id == Store.currentScriptId.value }
+        Store.setCurrent(l[((if (i < 0) 0 else i) + d + l.size) % l.size].id)
+    }
+
+    private fun toggleRun() {
+        if (Runner.running.value) { Runner.stop(); return }
+        val s = Store.get(Store.currentScriptId.value)
+        if (s == null) RunLog.add("Kein Script gewaehlt / vorhanden") else Runner.start(s)
+    }
+
+    private fun append(vararg steps: Step) {
+        val cur = Store.get(Store.currentScriptId.value)
+            ?: Script(name = "Aufnahme ${java.text.SimpleDateFormat("dd.MM. HH:mm", java.util.Locale.GERMANY).format(java.util.Date())}")
+                .also { Store.setCurrent(it.id) }
+        Store.save(cur.copy(steps = cur.steps + steps))
+        steps.forEach { RunLog.add("+ " + it.describe()) }
+    }
+
+    private fun bindApp() {
+        val cur = Store.get(Store.currentScriptId.value)
+        if (cur == null || svc.currentPkg.isEmpty()) { RunLog.add("Kein Script oder keine App erkannt"); return }
+        Store.save(cur.copy(targetPackage = svc.currentPkg))
+        RunLog.add("Script an ${svc.currentPkg} gebunden")
+    }
+
+    private fun addTap() = pick(PickMode.POINT, "Tippe/ziehe auf den Punkt, loslassen = fertig") { _, r ->
+        append(Step(type = StepType.TAP, x = r[0], y = r[1], ms = 400))
+    }
+
+    private fun addSwipe() = pick(PickMode.SWIPE, "Wisch-Linie ziehen: Start -> Ende") { _, r ->
+        append(Step(type = StepType.SWIPE, x = r[0], y = r[1], x2 = r[2], y2 = r[3], holdMs = 350, ms = 400))
+    }
+
+    private fun addPixel() = pick(PickMode.POINT, "Punkt waehlen, dessen Farbe geprueft werden soll") { bmp, r ->
+        val col = bmp.getPixel((r[0] * bmp.width).toInt().coerceIn(0, bmp.width - 1), (r[1] * bmp.height).toInt().coerceIn(0, bmp.height - 1))
+        append(Step(type = StepType.WAIT_COND, cond = Cond(type = CondType.PIXEL, x = r[0], y = r[1], color = col), timeoutMs = 10000, ms = 300))
+    }
+
+    /** Rahmen um Bild ziehen -> Template + automatisch eingegrenzter Suchbereich (ROI) */
+    private fun addImage(waitOnly: Boolean) = pick(PickMode.REGION, "Rahmen um das Icon/Bild ziehen") { bmp, r ->
+        scope.launch {
+            val crop = Vision.cropRel(bmp, r[0], r[1], r[2], r[3])
+            val id = Store.saveTemplate(crop)
+            val roi = Region(r[0], r[1], r[2], r[3]).padded(0.12f) // Auto-ROI: Umgebung der Fundstelle
+            val score = withContext(Dispatchers.Default) { Vision.find(bmp, crop, roi)?.score ?: 0f }
+            val cond = Cond(type = CondType.IMAGE, template = id, region = roi, threshold = 0.85f)
+            append(Step(type = if (waitOnly) StepType.WAIT_COND else StepType.TAP_IMAGE, cond = cond, timeoutMs = 5000, ms = 400))
+            RunLog.add("Selbsttest %.2f (Bereich automatisch eingegrenzt)".format(score))
+        }
+    }
+
+    /** Rahmen um Text -> OCR liest den Text und baut direkt die "Warte auf Text"-Bedingung */
+    private fun addText() = pick(PickMode.REGION, "Rahmen um den Text ziehen") { bmp, r ->
+        scope.launch {
+            val crop = Vision.cropRel(bmp, r[0], r[1], r[2], r[3])
+            val t = runCatching { Ocr.read(crop) }.getOrDefault("").replace("\n", " ").trim()
+            if (t.isEmpty()) RunLog.add("Kein Text erkannt")
+            else {
+                val cond = Cond(type = CondType.TEXT, text = t, region = Region(r[0], r[1], r[2], r[3]).padded(0.03f))
+                append(Step(type = StepType.WAIT_COND, cond = cond, timeoutMs = 5000, ms = 300))
+            }
+        }
+    }
+
+    /** Testet alle Bilder des Scripts gegen den aktuellen Bildschirm und zeigt die Scores (zum Schwellwert-Tuning) */
+    private fun scan() {
+        val s = Store.get(Store.currentScriptId.value) ?: run { RunLog.add("Kein Script"); return }
+        val conds = s.allConds().filter { it.type == CondType.IMAGE }.distinctBy { it.template + it.region }
+        if (conds.isEmpty()) { RunLog.add("Script enthaelt keine Bild-Bedingungen"); return }
+        container.visibility = View.INVISIBLE
+        scope.launch {
+            delay(300)
+            val bmp = svc.screenshot()
+            container.visibility = View.VISIBLE
+            if (bmp == null) { RunLog.add("Screenshot fehlgeschlagen"); return@launch }
+            withContext(Dispatchers.Default) {
+                conds.forEach { c ->
+                    val tpl = Store.template(c.template)
+                    val m = if (tpl != null) Vision.find(bmp, tpl, c.region) else null
+                    RunLog.add(if (m == null) "Scan ${c.template.take(4)}: nicht im Bereich" else
+                        "Scan ${c.template.take(4)}: %.2f bei (%d%%,%d%%) %s".format(m.score, (m.cx * 100 / bmp.width).toInt(), (m.cy * 100 / bmp.height).toInt(), if (m.score >= c.threshold) "OK" else "zu niedrig"))
+                }
+            }
+        }
+    }
+
+    // ---------- Picker (eingefrorener Screenshot als Auswahlflaeche) ----------
+
+    private fun fullParams(): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            svc.width, svc.height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0; y = 0
+            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+
+    private fun pick(mode: PickMode, hint: String, done: (Bitmap, FloatArray) -> Unit) {
+        container.visibility = View.INVISIBLE
+        scope.launch {
+            delay(300)
+            val bmp = svc.screenshot()
+            if (bmp == null) {
+                container.visibility = View.VISIBLE
+                RunLog.add("Screenshot fehlgeschlagen - ist die Erfassung aktiv?")
+                return@launch
+            }
+            val fl = FrameLayout(svc)
+            fun close() { runCatching { wm.removeView(fl) }; container.visibility = View.VISIBLE }
+            val pv = PickerView(svc, bmp, mode) { r -> close(); if (r != null) done(bmp, r) }
+            fl.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            fl.addView(TextView(svc).apply {
+                text = hint; setTextColor(Color.WHITE); textSize = 13f
+                setPadding(dp(10), dp(6), dp(10), dp(6)); background = round(0xCC000000.toInt(), dp(8))
+            }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(40) })
+            fl.addView(btn("✕ Abbrechen") { close() }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
+            wm.addView(fl, fullParams())
+        }
+    }
+
+    // ---------- Recorder ----------
+
+    private fun startRec() {
+        if (Runner.running.value) return
+        container.visibility = View.INVISIBLE
+        val fl = FrameLayout(svc)
+        fl.setBackgroundColor(0x22FF0000)
+        val steps = ArrayList<Step>()
+        val p = fullParams()
+        var lastEnd = 0L
+        val stopBtn = btn("■ Aufnahme beenden (0)") {}
+
+        fun setTouchable(t: Boolean) {
+            p.flags = if (t) p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv() else p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            runCatching { wm.updateViewLayout(fl, p) }
+        }
+
+        val touch = object : View(svc) {
+            var dx = 0f; var dy = 0f; var dt = 0L
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { dx = e.x; dy = e.y; dt = SystemClock.uptimeMillis() }
+                    MotionEvent.ACTION_UP -> {
+                        val now = SystemClock.uptimeMillis()
+                        val dur = now - dt
+                        val w = width.toFloat(); val h = height.toFloat()
+                        val isSwipe = hypot(e.x - dx, e.y - dy) > dp(24)
+                        if (lastEnd > 0 && steps.isNotEmpty()) {
+                            val gap = (dt - lastEnd).coerceIn(100, 600000)
+                            steps[steps.size - 1] = steps.last().copy(ms = gap)
+                        }
+                        val st = when {
+                            isSwipe -> Step(type = StepType.SWIPE, x = dx / w, y = dy / h, x2 = e.x / w, y2 = e.y / h, holdMs = dur.coerceIn(100, 3000), ms = 300)
+                            dur >= 450 -> Step(type = StepType.LONG_PRESS, x = dx / w, y = dy / h, holdMs = dur, ms = 300)
+                            else -> Step(type = StepType.TAP, x = dx / w, y = dy / h, ms = 300)
+                        }
+                        steps.add(st)
+                        lastEnd = now
+                        stopBtn.text = "■ Aufnahme beenden (${steps.size})"
+                        // Geste an die darunterliegende App weitergeben, damit das Spiel normal weiterlaeuft
+                        val x1 = dx; val y1 = dy; val x2 = e.x; val y2 = e.y
+                        setTouchable(false)
+                        scope.launch {
+                            if (isSwipe) svc.swipe(x1, y1, x2, y2, dur.coerceIn(100, 3000)) else svc.tap(x1, y1, dur.coerceIn(30, 3000))
+                            setTouchable(true)
+                        }
+                    }
+                }
+                return true
+            }
+        }
+        fl.addView(touch, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        stopBtn.setOnClickListener {
+            runCatching { wm.removeView(fl) }
+            container.visibility = View.VISIBLE
+            if (steps.isNotEmpty()) append(*steps.toTypedArray())
+            RunLog.add("Aufnahme: ${steps.size} Schritte")
+        }
+        fl.addView(stopBtn, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(40) })
+        wm.addView(fl, p)
+        RunLog.add("Aufnahme laeuft - tippe/wische wie gewohnt")
+    }
+}
+
+/** Vollbild-Auswahlflaeche ueber einem eingefrorenen Screenshot. Eine Geste = fertig. */
+class PickerView(
+    ctx: Context,
+    private val bmp: Bitmap,
+    private val mode: PickMode,
+    private val onDone: (FloatArray?) -> Unit,
+) : View(ctx) {
+    private var x0 = 0f; private var y0 = 0f; private var x1 = 0f; private var y1 = 0f
+    private var dragging = false
+    private val dim = Paint().apply { color = 0x99000000.toInt() }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF5252.toInt() }
+
+    override fun onDraw(c: Canvas) {
+        c.drawBitmap(bmp, null, Rect(0, 0, width, height), null)
+        if (!dragging) return
+        when (mode) {
+            PickMode.REGION -> {
+                val l = min(x0, x1); val r = max(x0, x1); val t = min(y0, y1); val b = max(y0, y1)
+                c.drawRect(0f, 0f, width.toFloat(), t, dim)
+                c.drawRect(0f, b, width.toFloat(), height.toFloat(), dim)
+                c.drawRect(0f, t, l, b, dim)
+                c.drawRect(r, t, width.toFloat(), b, dim)
+                c.drawRect(l, t, r, b, stroke)
+            }
+            PickMode.POINT -> {
+                c.drawLine(x1, 0f, x1, height.toFloat(), stroke)
+                c.drawLine(0f, y1, width.toFloat(), y1, stroke)
+                c.drawCircle(x1, y1, 14f, fill)
+            }
+            PickMode.SWIPE -> {
+                c.drawLine(x0, y0, x1, y1, stroke)
+                c.drawCircle(x0, y0, 14f, fill)
+                c.drawCircle(x1, y1, 14f, stroke)
+            }
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; x1 = e.x; y1 = e.y; dragging = true; invalidate() }
+            MotionEvent.ACTION_MOVE -> { x1 = e.x; y1 = e.y; invalidate() }
+            MotionEvent.ACTION_UP -> {
+                x1 = e.x; y1 = e.y; dragging = false; invalidate()
+                val w = width.toFloat(); val h = height.toFloat()
+                when (mode) {
+                    PickMode.REGION -> {
+                        val l = min(x0, x1); val r = max(x0, x1); val t = min(y0, y1); val b = max(y0, y1)
+                        if (r - l > 12 && b - t > 12) onDone(floatArrayOf(l / w, t / h, (r - l) / w, (b - t) / h))
+                    }
+                    PickMode.POINT -> onDone(floatArrayOf(x1 / w, y1 / h))
+                    PickMode.SWIPE -> if (hypot(x1 - x0, y1 - y0) > 30) onDone(floatArrayOf(x0 / w, y0 / h, x1 / w, y1 / h))
+                }
+            }
+        }
+        return true
+    }
+}

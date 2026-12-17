@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FlowTap</string>
+    <string name="acc_desc">FlowTap fuehrt deine selbst gebauten Automatisierungen aus (Tippen, Wischen, Bildschirm lesen) und zeigt das schwebende Flyover.</string>
+</resources>

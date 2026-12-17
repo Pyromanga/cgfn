@@ -1,0 +1,99 @@
+package dev.flowtap.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.flowtap.data.Store
+import dev.flowtap.model.*
+
+@Composable
+fun EditorScreen(id: String, onBack: () -> Unit) {
+    val scripts by Store.scripts.collectAsState()
+    val script = scripts.firstOrNull { it.id == id }
+    if (script == null) {
+        Column(Modifier.padding(16.dp)) { Text("Script nicht gefunden."); Button(onClick = onBack) { Text("Zurueck") } }
+        return
+    }
+    var tab by remember { mutableStateOf(0) }
+    val upd: (Script) -> Unit = { Store.save(it) }
+    var name by remember(id) { mutableStateOf(script.name) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←") }
+            OutlinedTextField(
+                name, { name = it; upd(script.copy(name = it)) }, singleLine = true,
+                label = { Text("Name") }, modifier = Modifier.weight(1f)
+            )
+        }
+        TabRow(selectedTabIndex = tab) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Schritte") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Watcher") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Optionen") })
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+            when (tab) {
+                0 -> {
+                    if (script.steps.isEmpty()) {
+                        Text(
+                            "Tipp: Im Flyover (schwebender FT-Punkt) im Spiel Schritte aufnehmen - hier feinjustieren.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    StepList(script.steps) { upd(script.copy(steps = it)) }
+                }
+                1 -> WatcherTab(script, upd)
+                else -> OptionsTab(script, upd)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatcherTab(script: Script, upd: (Script) -> Unit) {
+    Text(
+        "Watcher sind Hintergrund-Regeln: Sie werden waehrend des Laufs regelmaessig geprueft (z.B. \"Wenn Werbe-X sichtbar -> tippen\").",
+        style = MaterialTheme.typography.bodySmall
+    )
+    script.watchers.forEachIndexed { i, w ->
+        fun set(n: Watcher) = upd(script.copy(watchers = script.watchers.toMutableList().also { it[i] = n }))
+        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(w.enabled, { set(w.copy(enabled = it)) })
+                    TextF("Name", w.name, { set(w.copy(name = it)) }, Modifier.weight(1f))
+                    Mini("✕") { upd(script.copy(watchers = script.watchers.filterIndexed { k, _ -> k != i })) }
+                }
+                Text("Wenn:", style = MaterialTheme.typography.labelLarge)
+                CondEditor(w.cond, { set(w.copy(cond = it)) })
+                NumField("Pause nach Ausloesen (ms)", w.cooldownMs, { set(w.copy(cooldownMs = it)) }, Modifier.fillMaxWidth())
+                Text("Dann:", style = MaterialTheme.typography.labelLarge)
+                StepList(w.steps) { set(w.copy(steps = it)) }
+            }
+        }
+    }
+    OutlinedButton(onClick = { upd(script.copy(watchers = script.watchers + Watcher())) }) { Text("+ Watcher") }
+}
+
+@Composable
+private fun OptionsTab(script: Script, upd: (Script) -> Unit) {
+    var appPick by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Humanizer", style = MaterialTheme.typography.titleMedium)
+        NumField("Tap-Versatz zufaellig +/- Pixel", script.jitterPx.toLong(), { upd(script.copy(jitterPx = it.toInt().coerceIn(0, 100))) }, Modifier.fillMaxWidth())
+        NumField("Zeit-Jitter +/- Prozent", script.timingJitterPct.toLong(), { upd(script.copy(timingJitterPct = it.toInt().coerceIn(0, 100))) }, Modifier.fillMaxWidth())
+        Text("Erkennung & Limits", style = MaterialTheme.typography.titleMedium)
+        NumField("Such-Intervall (ms)", script.pollMs, { upd(script.copy(pollMs = it.coerceAtLeast(50))) }, Modifier.fillMaxWidth())
+        NumField("Max. Laufzeit in Sekunden (0 = unbegrenzt)", script.maxRuntimeSec.toLong(), { upd(script.copy(maxRuntimeSec = it.toInt().coerceAtLeast(0))) }, Modifier.fillMaxWidth())
+        Text("Auto-Auswahl", style = MaterialTheme.typography.titleMedium)
+        Text("Ist hier eine App eingetragen, waehlt das Flyover dieses Script automatisch, sobald die App im Vordergrund ist.", style = MaterialTheme.typography.bodySmall)
+        key(script.targetPackage) { TextF("Paketname der App", script.targetPackage, { upd(script.copy(targetPackage = it)) }, Modifier.fillMaxWidth()) }
+        TextButton(onClick = { appPick = true }) { Text("Aus App-Liste waehlen") }
+    }
+    if (appPick) AppPickerDialog({ upd(script.copy(targetPackage = it)); appPick = false }, { appPick = false })
+}
