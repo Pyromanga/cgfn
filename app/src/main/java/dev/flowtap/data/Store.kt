@@ -47,7 +47,7 @@ object Store {
 
     fun setSpeak(v: Boolean) { _speak.value = v; prefs.edit().putBoolean("speak", v).apply() }
     fun setVolumeStart(v: Boolean) { _volumeStart.value = v; prefs.edit().putBoolean("volstart", v).apply() }
-    fun setUiScale(v: Float) { _uiScale.value = v; prefs.edit().putFloat("uiscale", v).apply() }
+    fun setUiScale(v: Float) { val c = v.coerceIn(0.8f, 1.6f); _uiScale.value = c; prefs.edit().putFloat("uiscale", c).apply() }
 
     // Globale Variablen: Namen mit "$" am Anfang bleiben ueber Laeufe hinweg erhalten
     private var globals: MutableMap<String, Int> = HashMap()
@@ -74,7 +74,7 @@ object Store {
         _projection.value = prefs.getBoolean("projection", android.os.Build.VERSION.SDK_INT < 30)
         _speak.value = prefs.getBoolean("speak", false)
         _volumeStart.value = prefs.getBoolean("volstart", false)
-        _uiScale.value = prefs.getFloat("uiscale", 1.3f)
+        _uiScale.value = prefs.getFloat("uiscale", 1.3f).coerceIn(0.8f, 1.6f)
         runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
             .getOrNull()?.let { globals = HashMap(it) }
         reload()

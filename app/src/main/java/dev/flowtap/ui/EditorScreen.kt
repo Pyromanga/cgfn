@@ -30,12 +30,23 @@ fun EditorScreen(id: String, onBack: () -> Unit) {
         Store.save(n)
     }
     var name by remember(id) { mutableStateOf(script.name) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("\"${script.name}\" loeschen?") },
+            text = { Text("Das Script wird entfernt. Bilder bleiben in der Bilder-Verwaltung erhalten.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; Store.delete(id); onBack() }) { Text("Loeschen") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } }
+        )
+    }
 
     CompositionLocalProvider(LocalScriptId provides id) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
             TextButton(onClick = { Store.save(history.removeAt(history.lastIndex)) }, enabled = history.isNotEmpty()) { Text("↶") }
+            TextButton(onClick = { confirmDelete = true }) { Text("🗑") }
             OutlinedTextField(
                 name, { name = it; upd(script.copy(name = it)) }, singleLine = true,
                 label = { Text("Name") }, modifier = Modifier.weight(1f)

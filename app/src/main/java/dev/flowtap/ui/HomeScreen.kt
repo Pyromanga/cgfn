@@ -116,7 +116,7 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
                 Text("3. Bedienung", style = MaterialTheme.typography.titleMedium)
                 Text("Groesse des Flyovers")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Normal" to 1.0f, "Gross" to 1.3f, "Sehr gross" to 1.8f).forEach { p ->
+                    listOf("Normal" to 1.0f, "Gross" to 1.3f, "Sehr gross" to 1.6f).forEach { p ->
                         Chip(p.first, kotlin.math.abs(scale - p.second) < 0.15f) {
                             Store.setUiScale(p.second)
                             FlowAccessibilityService.instance?.overlay?.rebuild()
@@ -221,12 +221,12 @@ private fun ScriptCard(s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, 
                 "${s.steps.size} Schritte, ${s.watchers.size} Watcher" + if (s.targetPackage.isNotEmpty()) " - ${s.targetPackage}" else "",
                 style = MaterialTheme.typography.bodySmall
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onEdit(s.id) }) { Text("Bearbeiten") }
                 TextButton(onClick = { Store.setCurrent(s.id) }) { Text("Waehlen") }
                 TextButton(onClick = { Store.duplicate(s.id) }) { Text("Kopie") }
                 TextButton(onClick = onExport) { Text("Export") }
-                TextButton(onClick = onDelete) { Text("Del") }
+                TextButton(onClick = onDelete) { Text("Loeschen") }
             }
         }
     }

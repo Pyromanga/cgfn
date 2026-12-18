@@ -177,7 +177,7 @@ fun Step.describe(): String = describeCore() + if (type in POST_TYPES && ms > 0)
 
 fun Step.describeCore(): String = when (type) {
     StepType.TAP -> "Tippen (${pct(x)}%, ${pct(y)}%)"
-    StepType.TAP_IMAGE -> "Tippe auf ${cond.describe()}"
+    StepType.TAP_IMAGE -> "Tippe auf ${cond.describe()} (max ${timeoutMs / 1000}s)"
     StepType.SWIPE -> "Wischen (${pct(x)},${pct(y)}) -> (${pct(x2)},${pct(y2)})"
     StepType.LONG_PRESS -> "Halten (${pct(x)}%, ${pct(y)}%) ${holdMs}ms"
     StepType.WAIT -> "Warte ${ms}ms" + if (randMs > 0) " (+bis ${randMs})" else ""

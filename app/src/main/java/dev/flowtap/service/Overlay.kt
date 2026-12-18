@@ -58,6 +58,8 @@ class Overlay(private val svc: FlowAccessibilityService) {
     private lateinit var container: LinearLayout
     private lateinit var handle: TextView
     private lateinit var panel: LinearLayout
+    private lateinit var panelScroll: ScrollView
+    private var delArmed = false
     private lateinit var scriptLabel: TextView
     private lateinit var pkgLabel: TextView
     private lateinit var logView: TextView
@@ -93,7 +95,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     private fun rescale(d: Float) {
-        Store.setUiScale((Store.uiScale.value + d).coerceIn(0.8f, 2.2f))
+        Store.setUiScale(Store.uiScale.value + d)
         rebuild()
     }
 
@@ -161,8 +163,8 @@ class Overlay(private val svc: FlowAccessibilityService) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = round(0xE6202124.toInt(), dp(12))
-            visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(minOf(dp(300), (svc.width * 0.96f).toInt()), LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(row(btn("A−") { rescale(-0.15f) }, btn("A+") { rescale(0.15f) }, btn("▾ Zu") { setExpanded(false) }))
             addView(pkgLabel)
             addView(pendRow)
             addView(row(btn("◀") { cycle(-1) }, scriptLabel, btn("▶") { cycle(1) }))
@@ -172,15 +174,26 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
-            addView(row(btn("A−") { rescale(-0.2f) }, btn("A+") { rescale(0.2f) }, btn("▾ Zu") { setExpanded(false) }))
+            addView(row(btn("📲 App-Start") { addLaunch() }))
             addView(logView)
+        }
+
+        // Panel scrollbar und hoechstens 80 % der Bildschirmhoehe - bleibt auch bei grosser Schrift bedienbar
+        panelScroll = object : ScrollView(svc) {
+            override fun onMeasure(w: Int, h: Int) {
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec((svc.height * 0.8f).toInt(), View.MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            addView(panel)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(minOf(dp(300), (svc.width * 0.96f).toInt()), LinearLayout.LayoutParams.WRAP_CONTENT)
         }
 
         container = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             addView(handle)
             addView(statusView)
-            addView(panel)
+            addView(panelScroll)
         }
 
         params = WindowManager.LayoutParams(
@@ -300,7 +313,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
 
     private fun setExpanded(v: Boolean) {
         expanded = v
-        panel.visibility = if (v) View.VISIBLE else View.GONE
+        panelScroll.visibility = if (v) View.VISIBLE else View.GONE
     }
 
     private fun onHandleTap() {
@@ -511,12 +524,29 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 RunLog.add("Script geleert")
             }
         }
+        val delBtn = btn("🗑 Script loeschen") {}
+        delBtn.setOnClickListener {
+            if (!delArmed) {
+                delArmed = true
+                delBtn.text = "⚠ Ganzes Script loeschen? Nochmal tippen"
+                scope.launch { delay(3000); delArmed = false; delBtn.text = "🗑 Script loeschen" }
+            } else {
+                delArmed = false
+                delBtn.text = "🗑 Script loeschen"
+                val id = Store.currentScriptId.value
+                val next = Store.scripts.value.firstOrNull { it.id != id }
+                Store.delete(id)
+                Store.setCurrent(next?.id ?: "")
+                RunLog.add("Script geloescht")
+            }
+        }
         val root = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = round(0xF2202124.toInt(), dp(14))
             addView(row(btn("◀") { cycle(-1) }, title, btn("▶") { cycle(1) }))
             addView(row(btn("↶ Zurueck") { undo() }, resetBtn, btn("✕ Zu") { closeEditor() }))
+            addView(row(delBtn))
             addView(scroll)
         }
         val p = WindowManager.LayoutParams(
@@ -604,6 +634,10 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(btn("✕") { modify { l -> l.removeDeep(st.id) } })
             addView(btn("−⏱") { adjustMs(st.id, -1) })
             addView(btn("+⏱") { adjustMs(st.id, 1) })
+            if (st.type == StepType.TAP_IMAGE || st.type == StepType.WAIT_COND || st.type == StepType.ENSURE) {
+                addView(btn("−⌛") { adjustTimeout(st.id, -1) })
+                addView(btn("+⌛") { adjustTimeout(st.id, 1) })
+            }
             addView(btn("▶") { testStep(st) })
             repickKinds(st).forEach { k -> addView(btn(k.first) { startRepick(st, k.second) }) }
         }
@@ -615,6 +649,22 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 .apply { setMargins(0, dp(3), 0, dp(3)) }
             addView(txt)
             addView(HorizontalScrollView(svc).apply { addView(line) })
+        }
+    }
+
+    /** Fuegt "App starten" fuer die gerade geoeffnete App ein (danach 4 s warten) */
+    private fun addLaunch() {
+        val p = svc.currentPkg
+        if (p.isEmpty()) { RunLog.add("Keine App erkannt - oeffne erst die App"); return }
+        append(Step(type = StepType.LAUNCH_APP, text = p, ms = 4000))
+    }
+
+    private fun adjustTimeout(id: String, dir: Int) = modify { steps ->
+        steps.mapDeep { x ->
+            if (x.id != id) x else {
+                val d = if (x.timeoutMs >= 10000) 5000L else 1000L
+                x.copy(timeoutMs = (x.timeoutMs + dir * d).coerceAtLeast(0))
+            }
         }
     }
 
