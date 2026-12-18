@@ -174,13 +174,67 @@ class Overlay(private val svc: FlowAccessibilityService) {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (e.rawX - tx).toInt(); val dy = (e.rawY - ty).toInt()
                         if (abs(dx) > dp(6) || abs(dy) > dp(6)) moved = true
-                        if (moved) { params.x = sx + dx; params.y = sy + dy; wm.updateViewLayout(container, params) }
+                        if (moved) {
+                            params.x = sx + dx; params.y = sy + dy; wm.updateViewLayout(container, params)
+                            showCloseTarget()
+                            highlightClose(overClose(e.rawX, e.rawY))
+                        }
                     }
-                    MotionEvent.ACTION_UP -> if (!moved) onHandleTap()
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) onHandleTap()
+                        else {
+                            val over = overClose(e.rawX, e.rawY)
+                            hideCloseTarget()
+                            if (over) closeAll()
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> hideCloseTarget()
                 }
                 return true
             }
         })
+    }
+
+    // ---------- Ziehen auf das X = ganze App schliessen ----------
+
+    private var closeView: TextView? = null
+
+    private fun showCloseTarget() {
+        if (closeView != null) return
+        val v = TextView(svc).apply {
+            text = "✕"; gravity = Gravity.CENTER; textSize = 24f; setTextColor(Color.WHITE)
+            background = circle(0xCC424242.toInt())
+        }
+        val p = WindowManager.LayoutParams(
+            dp(64), dp(64), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(60) }
+        runCatching { wm.addView(v, p); closeView = v }
+    }
+
+    private fun hideCloseTarget() {
+        closeView?.let { v -> runCatching { wm.removeView(v) } }
+        closeView = null
+    }
+
+    private fun overClose(rx: Float, ry: Float): Boolean {
+        val cx = svc.width / 2f
+        val cy = svc.height - dp(60) - dp(32).toFloat()
+        return hypot(rx - cx, ry - cy) < dp(80)
+    }
+
+    private fun highlightClose(on: Boolean) {
+        closeView?.background = circle(if (on) 0xFFD32F2F.toInt() else 0xCC424242.toInt())
+    }
+
+    /** Stoppt den Lauf, beendet die Erfassung und schaltet die Bedienungshilfe ab (Neustart: in den Einstellungen wieder einschalten). */
+    private fun closeAll() {
+        Runner.stop()
+        Pending.req.value = null
+        CaptureService.stop(svc)
+        RunLog.add("FlowTap beendet")
+        svc.disableSelf()
     }
 
     private fun observe() {
