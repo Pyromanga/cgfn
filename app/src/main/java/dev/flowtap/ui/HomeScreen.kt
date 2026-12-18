@@ -101,12 +101,22 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
             Text("Scripts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import") }
             Button(onClick = {
-                val s = Script(name = "Script ${scripts.size + 1}")
+                val s = Script(name = "Script ${scripts.count { !it.module } + 1}")
                 Store.save(s); Store.setCurrent(s.id); onEdit(s.id)
             }) { Text("+ Neu") }
+            OutlinedButton(onClick = {
+                val s = Script(name = "Baustein ${scripts.count { it.module } + 1}", module = true)
+                Store.save(s); Store.setCurrent(s.id); onEdit(s.id)
+            }) { Text("+ 🧩") }
         }
         if (scripts.isEmpty()) Text("Noch nichts da. Erstelle ein Script oder nimm eins im Flyover auf (\"Rec\").")
-        scripts.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exportId = s.id; exportLauncher.launch(s.name.ifBlank { "script" } + ".flowtap.zip") }, { deleteId = s.id }) }
+        val exp: (Script) -> Unit = { s -> exportId = s.id; exportLauncher.launch(s.name.ifBlank { "script" } + ".flowtap.zip") }
+        scripts.filter { !it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
+        if (scripts.any { it.module }) {
+            Text("🧩 Bausteine", style = MaterialTheme.typography.titleLarge)
+            Text("Wiederverwendbare Teil-Flows. In jedem Script per \"+ Schritt\" einfuegbar.", style = MaterialTheme.typography.bodySmall)
+            scripts.filter { it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
+        }
 
         if (log.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +142,8 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
 private fun ScriptCard(s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text(s.name + if (isCurrent) "  (aktiv im Flyover)" else "", style = MaterialTheme.typography.titleMedium)
+            Text((if (s.module) "🧩 " else "") + s.name + if (isCurrent) "  (aktiv im Flyover)" else "", style = MaterialTheme.typography.titleMedium)
+            if (s.description.isNotEmpty()) Text(s.description, style = MaterialTheme.typography.bodySmall)
             Text(
                 "${s.steps.size} Schritte, ${s.watchers.size} Watcher" + if (s.targetPackage.isNotEmpty()) " - ${s.targetPackage}" else "",
                 style = MaterialTheme.typography.bodySmall

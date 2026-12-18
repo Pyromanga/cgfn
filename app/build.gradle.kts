@@ -12,11 +12,21 @@ android {
         applicationId = "dev.flowtap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // Nur arm64 -> kleinere APK (OpenCV + ML Kit bringen native Libs mit).
         // Fuer Emulator/x86: abiFilters um "x86_64" erweitern.
         ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // Feste Debug-Signatur (liegt im Repo): Updates lassen sich ueber die alte Version installieren
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

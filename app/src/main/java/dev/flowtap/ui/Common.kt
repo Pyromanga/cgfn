@@ -1,6 +1,12 @@
 package dev.flowtap.ui
 
 import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import dev.flowtap.service.Pending
+import dev.flowtap.service.PendingKind
+import dev.flowtap.service.PendingReq
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +23,30 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.flowtap.model.Region
 import java.util.Locale
+
+/** Id des Scripts, das gerade im Editor offen ist (fuer "im Spiel neu waehlen" und Baustein-Liste) */
+val LocalScriptId = compositionLocalOf { "" }
+
+@Composable
+fun RepickRow(scriptId: String, targetId: String, label: String, opts: List<Pair<String, PendingKind>>, beforeStart: () -> Unit) {
+    val ctx = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Direkt im Spiel neu waehlen:", style = MaterialTheme.typography.labelLarge)
+        Text(
+            "Speichert und zeigt im Flyover einen Knopf mit 🎯. Wechsle ins Spiel, tippe darauf und waehle.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            opts.forEach { o ->
+                Chip(o.first, false) {
+                    beforeStart()
+                    Pending.req.value = PendingReq(scriptId, targetId, o.second, o.first + ": " + label.take(24))
+                    Toast.makeText(ctx, "Wechsle ins Spiel und tippe im Flyover auf 🎯", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun FlowTheme(content: @Composable () -> Unit) {

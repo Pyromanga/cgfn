@@ -56,6 +56,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
     private lateinit var pkgLabel: TextView
     private lateinit var logView: TextView
     private lateinit var runBtn: TextView
+    private lateinit var statusView: TextView
+    private lateinit var pendRow: LinearLayout
+    private lateinit var pendBtn: TextView
     private lateinit var params: WindowManager.LayoutParams
     private var attached = false
     private var expanded = false
@@ -119,6 +122,15 @@ class Overlay(private val svc: FlowAccessibilityService) {
             setPadding(dp(4), dp(4), dp(4), 0)
         }
         runBtn = btn("▶ Start") { toggleRun() }
+        statusView = TextView(svc).apply {
+            setTextColor(Color.WHITE); textSize = 11f; maxLines = 3
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = round(0xCC202124.toInt(), dp(8))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(dp(230), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
+        }
+        pendBtn = btn("🎯") { doPending() }
+        pendRow = row(pendBtn, btn("✕") { Pending.req.value = null }).apply { visibility = View.GONE }
 
         panel = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
@@ -127,7 +139,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(pkgLabel)
+            addView(pendRow)
             addView(row(btn("◀") { cycle(-1) }, scriptLabel, btn("▶") { cycle(1) }))
+            addView(row(btn("＋ Script") { newScript(false) }, btn("🧩 Baustein") { newScript(true) }))
             addView(row(runBtn, btn("● Rec") { startRec() }, btn("🔍 Scan") { scan() }))
             addView(row(btn("＋ Tap") { addTap() }, btn("🖼 Bild") { addImage(false) }, btn("⏳ Warte auf Bild") { addImage(true) }))
             addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
@@ -138,6 +152,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
         container = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             addView(handle)
+            addView(statusView)
             addView(panel)
         }
 
@@ -176,10 +191,23 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 handle.background = circle(if (r) 0xCCD32F2F.toInt() else 0xCC3949AB.toInt())
                 runBtn.text = if (r) "■ Stop" else "▶ Start"
                 if (r) setExpanded(false)
+                statusView.visibility = if (r && statusView.text.isNotEmpty()) View.VISIBLE else View.GONE
             }
         }
         scope.launch {
-            combine(Store.scripts, Store.currentScriptId) { l, id -> l.firstOrNull { it.id == id }?.name ?: "(kein Script)" }
+            Runner.status.collect {
+                statusView.text = it
+                statusView.visibility = if (Runner.running.value && it.isNotEmpty()) View.VISIBLE else View.GONE
+            }
+        }
+        scope.launch {
+            Pending.req.collect { r ->
+                pendRow.visibility = if (r == null) View.GONE else View.VISIBLE
+                if (r != null) { pendBtn.text = "🎯 " + r.label; setExpanded(true) }
+            }
+        }
+        scope.launch {
+            combine(Store.scripts, Store.currentScriptId) { l, id -> l.firstOrNull { it.id == id }?.let { (if (it.module) "🧩 " else "") + it.name } ?: "(kein Script)" }
                 .collect { scriptLabel.text = it }
         }
     }
@@ -228,6 +256,64 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 .also { Store.setCurrent(it.id) }
         Store.save(cur.copy(steps = cur.steps + steps))
         steps.forEach { RunLog.add("+ " + it.describe()) }
+    }
+
+    private fun newScript(module: Boolean) {
+        val n = Store.scripts.value.count { it.module == module } + 1
+        val s = Script(name = (if (module) "Baustein " else "Script ") + n, module = module)
+        Store.save(s)
+        Store.setCurrent(s.id)
+        RunLog.add("Neu angelegt: ${s.name} (jetzt aktiv - Schritte landen hier)")
+    }
+
+    // ---------- Ort/Bereich eines bestehenden Schritts neu waehlen (Auftrag aus der App) ----------
+
+    private fun applyStep(r: PendingReq, f: (Step) -> Step) {
+        val s = Store.get(r.scriptId) ?: return
+        Store.save(s.copy(
+            steps = s.steps.mapDeep { if (it.id == r.targetId) f(it) else it },
+            watchers = s.watchers.map { w -> w.copy(steps = w.steps.mapDeep { if (it.id == r.targetId) f(it) else it }) }
+        ))
+        Pending.req.value = null
+        RunLog.add("Uebernommen: ${r.label}")
+    }
+
+    private fun applyCond(r: PendingReq, f: (Cond) -> Cond) {
+        val s = Store.get(r.scriptId) ?: return
+        val fs: (Step) -> Step = { if (it.id == r.targetId) it.copy(cond = f(it.cond)) else it }
+        Store.save(s.copy(
+            steps = s.steps.mapDeep(fs),
+            watchers = s.watchers.map { w ->
+                w.copy(cond = if (w.id == r.targetId) f(w.cond) else w.cond, steps = w.steps.mapDeep(fs))
+            }
+        ))
+        Pending.req.value = null
+        RunLog.add("Uebernommen: ${r.label}")
+    }
+
+    private fun doPending() {
+        val r = Pending.req.value ?: return
+        when (r.kind) {
+            PendingKind.POINT -> pick(PickMode.POINT, "Neuen Punkt waehlen") { _, p ->
+                applyStep(r) { it.copy(x = p[0], y = p[1]) }
+            }
+            PendingKind.SWIPE -> pick(PickMode.SWIPE, "Neue Wisch-Linie ziehen") { _, p ->
+                applyStep(r) { it.copy(x = p[0], y = p[1], x2 = p[2], y2 = p[3]) }
+            }
+            PendingKind.AREA -> pick(PickMode.REGION, "Neuen Suchbereich ziehen") { _, p ->
+                applyCond(r) { it.copy(region = Region(p[0], p[1], p[2], p[3])) }
+            }
+            PendingKind.PIXEL -> pick(PickMode.POINT, "Punkt fuer die Farbpruefung waehlen") { bmp, p ->
+                val col = bmp.getPixel((p[0] * bmp.width).toInt().coerceIn(0, bmp.width - 1), (p[1] * bmp.height).toInt().coerceIn(0, bmp.height - 1))
+                applyCond(r) { it.copy(x = p[0], y = p[1], color = col) }
+            }
+            PendingKind.NEWIMAGE -> pick(PickMode.REGION, "Rahmen um das neue Bild ziehen") { bmp, p ->
+                val crop = Vision.cropRel(bmp, p[0], p[1], p[2], p[3])
+                val id = Store.saveTemplate(crop)
+                val roi = Region(p[0], p[1], p[2], p[3]).padded(0.12f)
+                applyCond(r) { it.copy(template = id, region = roi) }
+            }
+        }
     }
 
     private fun bindApp() {

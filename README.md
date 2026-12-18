@@ -74,6 +74,30 @@ Alternativ **● Rec**: Du spielst einfach, FlowTap zeichnet Taps/Swipes/Long-Pr
 
 ---
 
+## 4b. Neu in 0.2: Bausteine, Sicherstellen, Live-Status
+
+**Bausteine (wiederverwendbare Flows):** `+ 🧩` in der App (oder „🧩 Baustein" im Flyover) legt einen Baustein an, z. B. „Inventar öffnen" oder „Alle Floating-Menüs schließen". Danach in jedem Script/Baustein `+ Schritt` → ganz oben unter **Deine Bausteine** auswählen. Bausteine können andere Bausteine aufrufen. Der Schritt **Baustein beenden** springt vorzeitig zurück.
+
+**Sicherstellen** (das Muster „ist das Menü offen? wenn nicht, öffne es"):
+```
+🧩 Inventar öffnen
+ └ Sicherstellen: Bild [Inventar-Titel] sichtbar   (3 Versuche, 3 s warten)
+     └ falls nicht erfüllt: Bild suchen & tippen [Inventar-Button]
+
+🧩 Menüs schließen
+ └ Sicherstellen: NICHT Bild [Menü-Schließen-X]    (Umkehren aktiviert)
+     └ falls nicht erfüllt: Bild suchen & tippen [Menü-Schließen-X]
+```
+Ist die Bedingung schon erfüllt, passiert nichts. Sonst werden die Aktionen ausgeführt und erneut geprüft, bis es klappt oder die Versuche aufgebraucht sind.
+
+**Live-Status:** Beim Lauf zeigt das Flyover unter dem roten Punkt, welcher Schritt gerade läuft (bei Bausteinen mit Pfad `Script > Baustein`), worauf gewartet wird und den aktuellen Treffer-Score. In der App ist der laufende Schritt farbig hinterlegt.
+
+**Direkt im Spiel neu wählen:** Schritt öffnen → unten „Direkt im Spiel neu wählen" (Punkt, Wisch-Linie, Suchbereich, Pixel, neues Bild). Danach erscheint im Flyover ein Knopf 🎯, im Spiel antippen und auswählen, fertig.
+
+**Stabile Signatur:** Die APK wird jetzt mit einem festen Debug-Schlüssel signiert (`debug.keystore` im Repo). Updates lassen sich ab dann **über die alte Version drüberinstallieren**.
+
+---
+
 ## 5. Schritt-Typen
 
 Tippen · Bild suchen & tippen · Wischen · Lang drücken · Warten · Warten bis (Bild/Farbe/Text/Variable/App) · Wenn/Sonst · Wiederholen (N oder endlos) · Solange · Schleife verlassen · Anderes Script · Variable setzen/erhöhen · Zahl lesen (OCR) · Zurück · Home · App starten · Log (`{variable}` wird ersetzt) · Script beenden

@@ -11,6 +11,7 @@ import kotlin.random.Random
 
 class StopRequested(msg: String) : RuntimeException(msg)
 private class BreakLoop : RuntimeException()
+private class ReturnSignal : RuntimeException()
 
 data class Hit(val found: Boolean, val x: Float = 0f, val y: Float = 0f, val info: String = "")
 
@@ -21,7 +22,11 @@ data class Hit(val found: Boolean, val x: Float = 0f, val y: Float = 0f, val inf
  *  - Humanizer: zufaelliger Tap-Versatz + Zeit-Jitter
  *  - Frame-Cache: mehrere Bedingungen im selben Moment teilen sich einen Screenshot
  */
-class Engine(private val dev: Device, private val log: (String) -> Unit) {
+class Engine(
+    private val dev: Device,
+    private val log: (String) -> Unit,
+    private val report: (String, String) -> Unit = { _, _ -> },
+) {
     private lateinit var root: Script
     private val vars = HashMap<String, Int>()
     private val lastFire = HashMap<String, Long>()
@@ -29,6 +34,8 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
     private var depth = 0
     private var inWatcher = false
     private var lastWatch = 0L
+    private var curStep: Step? = null
+    private val stack = ArrayList<String>()
 
     private var frame: Bitmap? = null
     private var frameAt = 0L
@@ -39,6 +46,7 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
         root = script
         vars.clear(); lastFire.clear()
         startAt = now(); depth = 0; inWatcher = false; lastWatch = 0
+        stack.clear(); stack.add(script.name)
         try {
             exec(script.steps)
             log("Fertig.")
@@ -46,7 +54,15 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
             log("Beendet: ${e.message}")
         } catch (e: BreakLoop) {
             log("Fertig (break ausserhalb einer Schleife).")
+        } catch (e: ReturnSignal) {
+            log("Fertig.")
         }
+    }
+
+    /** Live-Status fuer das Flyover: wo sind wir gerade, worauf wird gewartet */
+    private fun status(text: String) {
+        val where = if (stack.size > 1) stack.joinToString(" > ") + "\n" else ""
+        report(curStep?.id ?: "", where + text)
     }
 
     // ---------- Grundbausteine ----------
@@ -146,10 +162,14 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
     }
 
     private suspend fun poll(c: Cond, timeoutMs: Long): Hit {
-        val end = now() + timeoutMs
+        val t0 = now()
+        val end = t0 + timeoutMs
+        val me = curStep
         while (true) {
             val h = eval(c)
             if (h.found || now() >= end) return h
+            curStep = me
+            status("Warte: ${c.describe()}\nAktuell: ${h.info} - ${(now() - t0) / 1000}s von ${timeoutMs / 1000}s")
             pause(root.pollMs)
             invalidate()
         }
@@ -169,7 +189,7 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
                 if (eval(w.cond).found) {
                     lastFire[w.id] = now()
                     log("Watcher \"${w.name}\" ausgeloest")
-                    exec(w.steps)
+                    try { exec(w.steps) } catch (e: ReturnSignal) { }
                 }
             }
         } finally {
@@ -184,6 +204,8 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
             if (!s.enabled) continue
             currentCoroutineContext().ensureActive()
             checkLimits()
+            curStep = s
+            status(s.describe())
             step(s)
             watch()
         }
@@ -223,7 +245,7 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
                     if (s.stopOnTimeout) throw StopRequested("Bild nicht gefunden")
                 }
             }
-            StepType.WAIT -> pause(delayFor(s))
+            StepType.WAIT -> { status("Warte ${s.ms}ms"); pause(delayFor(s)) }
             StepType.WAIT_COND -> {
                 val hit = poll(s.cond, s.timeoutMs)
                 if (hit.found) {
@@ -267,8 +289,28 @@ class Engine(private val dev: Device, private val log: (String) -> Unit) {
                 else if (depth >= 8) log("Zu tief verschachtelt")
                 else {
                     depth++
-                    try { exec(sub.steps) } finally { depth-- }
+                    stack.add(sub.name)
+                    try { exec(sub.steps) } catch (e: ReturnSignal) { } finally { depth--; stack.removeAt(stack.size - 1) }
                 }
+            }
+            StepType.RETURN -> throw ReturnSignal()
+            StepType.ENSURE -> {
+                var ok = false
+                var tries = 0
+                val max = maxOf(s.count, 1)
+                while (tries < max) {
+                    invalidate()
+                    if (eval(s.cond).found) { ok = true; break }
+                    tries++
+                    log("Sicherstellen: ${s.cond.describe()} fehlt - Versuch $tries/$max")
+                    exec(s.body)
+                    curStep = s
+                    if (poll(s.cond, s.timeoutMs).found) { ok = true; break }
+                }
+                if (!ok) {
+                    log("Sicherstellen fehlgeschlagen: ${s.cond.describe()}")
+                    if (s.stopOnTimeout) throw StopRequested("Sicherstellen fehlgeschlagen")
+                } else if (tries > 0) post(s)
             }
             StepType.SET_VAR -> vars[s.name] = s.value
             StepType.ADD_VAR -> vars[s.name] = (vars[s.name] ?: 0) + s.value

@@ -56,7 +56,9 @@ enum class StepType(val label: String, val hint: String) {
     LOOP("Wiederholen", "N-mal (0 = endlos)"),
     WHILE("Solange ...", "Schleife mit Bedingung"),
     BREAK("Schleife verlassen", "Bricht die innerste Schleife ab"),
-    CALL("Anderes Script ausfuehren", "Flows kombinieren / Bausteine wiederverwenden"),
+    CALL("Baustein / Script aufrufen", "Flows kombinieren / Bausteine wiederverwenden"),
+    ENSURE("Sicherstellen", "Bedingung muss gelten - sonst Aktionen ausfuehren und erneut pruefen (z.B. Inventar offen)"),
+    RETURN("Baustein beenden", "Springt aus dem aktuellen Baustein/Script zurueck"),
     SET_VAR("Variable setzen", "z.B. zaehler = 0"),
     ADD_VAR("Variable erhoehen", "z.B. zaehler + 1"),
     OCR_TO_VAR("Zahl lesen (OCR)", "Liest eine Zahl im Bereich in eine Variable"),
@@ -118,6 +120,9 @@ data class Script(
     val pollMs: Long = 250,
     val maxRuntimeSec: Int = 0,
     val updated: Long = 0,
+    /** Baustein = wiederverwendbarer Teil-Flow (wird in anderen Scripts per "aufrufen" eingebunden) */
+    val module: Boolean = false,
+    val description: String = "",
 )
 
 fun defaultStep(t: StepType): Step = when (t) {
@@ -125,6 +130,7 @@ fun defaultStep(t: StepType): Step = when (t) {
     StepType.WAIT_COND -> Step(type = t, cond = Cond(), timeoutMs = 10000, ms = 300)
     StepType.IF, StepType.WHILE -> Step(type = t, cond = Cond(type = CondType.IMAGE))
     StepType.LOOP -> Step(type = t, count = 10)
+    StepType.ENSURE -> Step(type = t, cond = Cond(), count = 3, timeoutMs = 3000, ms = 300)
     StepType.WAIT -> Step(type = t, ms = 1000)
     StepType.SET_VAR -> Step(type = t, name = "zaehler", value = 0)
     StepType.ADD_VAR -> Step(type = t, name = "zaehler", value = 1)
@@ -161,6 +167,8 @@ fun Step.describe(): String = when (type) {
     StepType.WHILE -> "Solange ${cond.describe()}"
     StepType.BREAK -> "Schleife verlassen"
     StepType.CALL -> "Script ausfuehren: ${dev.flowtap.data.Store.get(text)?.name ?: "?"}"
+    StepType.ENSURE -> "Sicherstellen: ${cond.describe()} (max ${count}x)"
+    StepType.RETURN -> "Baustein beenden"
     StepType.SET_VAR -> "$name = $value"
     StepType.ADD_VAR -> "$name += $value"
     StepType.OCR_TO_VAR -> "Zahl lesen -> $name"
@@ -181,6 +189,11 @@ fun List<Step>.walk(f: (Step) -> Unit) {
     }
 }
 
+fun List<Step>.mapDeep(f: (Step) -> Step): List<Step> = map {
+    val n = f(it)
+    n.copy(body = n.body.mapDeep(f), elseBody = n.elseBody.mapDeep(f))
+}
+
 fun Script.allSteps(): List<Step> {
     val out = ArrayList<Step>()
     steps.walk { out.add(it) }
@@ -190,7 +203,7 @@ fun Script.allSteps(): List<Step> {
 
 fun Script.allConds(): List<Cond> {
     val out = ArrayList<Cond>()
-    allSteps().forEach { if (it.type in setOf(StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE)) out.add(it.cond) }
+    allSteps().forEach { if (it.type in setOf(StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE)) out.add(it.cond) }
     watchers.forEach { out.add(it.cond) }
     return out
 }

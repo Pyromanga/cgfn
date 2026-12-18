@@ -23,6 +23,7 @@ fun EditorScreen(id: String, onBack: () -> Unit) {
     val upd: (Script) -> Unit = { Store.save(it) }
     var name by remember(id) { mutableStateOf(script.name) }
 
+    CompositionLocalProvider(LocalScriptId provides id) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
@@ -52,6 +53,7 @@ fun EditorScreen(id: String, onBack: () -> Unit) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -71,6 +73,9 @@ private fun WatcherTab(script: Script, upd: (Script) -> Unit) {
                 }
                 Text("Wenn:", style = MaterialTheme.typography.labelLarge)
                 CondEditor(w.cond, { set(w.copy(cond = it)) })
+                val sid = LocalScriptId.current
+                val opts = condOpts(w.cond)
+                if (opts.isNotEmpty()) RepickRow(sid, w.id, "Watcher " + w.name, opts) {}
                 NumField("Pause nach Ausloesen (ms)", w.cooldownMs, { set(w.copy(cooldownMs = it)) }, Modifier.fillMaxWidth())
                 Text("Dann:", style = MaterialTheme.typography.labelLarge)
                 StepList(w.steps) { set(w.copy(steps = it)) }
@@ -84,6 +89,12 @@ private fun WatcherTab(script: Script, upd: (Script) -> Unit) {
 private fun OptionsTab(script: Script, upd: (Script) -> Unit) {
     var appPick by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Baustein", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(script.module, { upd(script.copy(module = it)) })
+            Text("Als wiederverwendbaren Baustein markieren")
+        }
+        TextF("Beschreibung (z.B. \"Inventar oeffnen\")", script.description, { upd(script.copy(description = it)) }, Modifier.fillMaxWidth())
         Text("Humanizer", style = MaterialTheme.typography.titleMedium)
         NumField("Tap-Versatz zufaellig +/- Pixel", script.jitterPx.toLong(), { upd(script.copy(jitterPx = it.toInt().coerceIn(0, 100))) }, Modifier.fillMaxWidth())
         NumField("Zeit-Jitter +/- Prozent", script.timingJitterPct.toLong(), { upd(script.copy(timingJitterPct = it.toInt().coerceIn(0, 100))) }, Modifier.fillMaxWidth())

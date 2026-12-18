@@ -30,6 +30,9 @@ import kotlin.coroutines.resume
 object Runner {
     private var job: Job? = null
     val running = MutableStateFlow(false)
+    /** Id des gerade laufenden Schritts (App hebt ihn hervor) und Klartext-Status (Flyover zeigt ihn) */
+    val currentStepId = MutableStateFlow("")
+    val status = MutableStateFlow("")
 
     fun start(s: Script) {
         val d = FlowAccessibilityService.instance
@@ -39,13 +42,15 @@ object Runner {
             running.value = true
             RunLog.add("Start: ${s.name}")
             try {
-                Engine(d, RunLog::add).run(s)
+                Engine(d, RunLog::add) { id, text -> currentStepId.value = id; status.value = text }.run(s)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 RunLog.add("Fehler: ${e.message}")
             } finally {
                 running.value = false
+                currentStepId.value = ""
+                status.value = ""
                 RunLog.add("Beendet")
             }
         }

@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.flowtap.data.Store
 import dev.flowtap.model.*
+import dev.flowtap.service.PendingKind
+import dev.flowtap.service.Runner
 
 @Composable
 private fun PostDelay(s: Step, onChange: (Step) -> Unit, label: String = "Danach warten (ms)") {
@@ -36,6 +38,26 @@ private fun TimeoutFields(s: Step, onChange: (Step) -> Unit) {
         Checkbox(s.stopOnTimeout, { onChange(s.copy(stopOnTimeout = it)) })
         Text("Script beenden, wenn nichts gefunden")
     }
+}
+
+fun condOpts(c: Cond): List<Pair<String, PendingKind>> = when (c.type) {
+    CondType.IMAGE -> listOf("Bild neu aufnehmen" to PendingKind.NEWIMAGE, "Suchbereich neu ziehen" to PendingKind.AREA)
+    CondType.TEXT -> listOf("Text-Bereich neu ziehen" to PendingKind.AREA)
+    CondType.PIXEL -> listOf("Pixel-Punkt neu waehlen" to PendingKind.PIXEL)
+    else -> emptyList()
+}
+
+@Composable
+private fun RepickSection(s: Step, save: () -> Unit) {
+    val sid = LocalScriptId.current
+    val opts: List<Pair<String, PendingKind>> = when (s.type) {
+        StepType.TAP, StepType.LONG_PRESS -> listOf("Punkt neu setzen" to PendingKind.POINT)
+        StepType.SWIPE -> listOf("Wisch-Linie neu ziehen" to PendingKind.SWIPE)
+        StepType.OCR_TO_VAR -> listOf("Bereich neu ziehen" to PendingKind.AREA)
+        StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE -> condOpts(s.cond)
+        else -> emptyList()
+    }
+    if (opts.isNotEmpty() && sid.isNotEmpty()) RepickRow(sid, s.id, s.describe(), opts, save)
 }
 
 @Composable
@@ -88,10 +110,20 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                         RegionEditor(s.cond.region) { upd(s.copy(cond = s.cond.copy(region = it))) }
                     }
                     StepType.CALL -> {
-                        Text("Script waehlen:")
-                        Store.scripts.collectAsState().value.forEach { sc ->
-                            Chip(sc.name, s.text == sc.id) { upd(s.copy(text = sc.id)) }
+                        Text("Baustein / Script waehlen:")
+                        Store.scripts.collectAsState().value.sortedByDescending { it.module }.forEach { sc ->
+                            Chip((if (sc.module) "🧩 " else "") + sc.name, s.text == sc.id) { upd(s.copy(text = sc.id)) }
                         }
+                    }
+                    StepType.ENSURE -> {
+                        Text("Diese Bedingung muss gelten:", style = MaterialTheme.typography.labelLarge)
+                        CondEditor(s.cond, { upd(s.copy(cond = it)) })
+                        NumField("Max. Versuche", s.count.toLong(), { upd(s.copy(count = it.toInt().coerceAtLeast(1))) }, Modifier.fillMaxWidth())
+                        TimeoutFields(s, upd)
+                        Text(
+                            "Die Aktionen fuer den Fall \"Bedingung nicht erfuellt\" fuegst du in der Schrittliste unter diesem Schritt ein.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                        )
                     }
                     StepType.LAUNCH_APP -> {
                         TextF("Paketname", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
@@ -100,8 +132,9 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                     }
                     StepType.LOG -> TextF("Text ({variable} moeglich)", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
                     StepType.BACK, StepType.HOME -> PostDelay(s, upd)
-                    StepType.BREAK, StepType.STOP -> Text("Keine Einstellungen.")
+                    StepType.BREAK, StepType.STOP, StepType.RETURN -> Text("Keine Einstellungen.")
                 }
+                RepickSection(s) { onSave(s) }
             }
         }
     )
@@ -109,13 +142,23 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun AddStepDialog(onPick: (StepType) -> Unit, onDismiss: () -> Unit) {
+fun AddStepDialog(modules: List<Script>, onPick: (StepType) -> Unit, onPickModule: (Script) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Schritt hinzufuegen") },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (modules.isNotEmpty()) {
+                    Text("Deine Bausteine", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    modules.forEach { m ->
+                        Column(Modifier.fillMaxWidth().clickable { onPickModule(m) }.padding(vertical = 8.dp)) {
+                            Text("🧩 " + m.name, style = MaterialTheme.typography.titleSmall)
+                            if (m.description.isNotEmpty()) Text(m.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                        }
+                    }
+                    Text("Grundbausteine", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp))
+                }
                 StepType.values().forEach { t ->
                     Column(Modifier.fillMaxWidth().clickable { onPick(t) }.padding(vertical = 8.dp)) {
                         Text(t.label, style = MaterialTheme.typography.titleSmall)
@@ -131,6 +174,9 @@ fun AddStepDialog(onPick: (StepType) -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun StepList(steps: List<Step>, onChange: (List<Step>) -> Unit) {
     var add by remember { mutableStateOf(false) }
+    val all by Store.scripts.collectAsState()
+    val sid = LocalScriptId.current
+    val modules = all.filter { it.module && it.id != sid }
     Column {
         steps.forEachIndexed { i, s ->
             StepCard(
@@ -146,7 +192,12 @@ fun StepList(steps: List<Step>, onChange: (List<Step>) -> Unit) {
         }
         OutlinedButton(onClick = { add = true }, Modifier.padding(top = 4.dp)) { Text("+ Schritt") }
     }
-    if (add) AddStepDialog({ onChange(steps + defaultStep(it)); add = false }, { add = false })
+    if (add) AddStepDialog(
+        modules,
+        { onChange(steps + defaultStep(it)); add = false },
+        { onChange(steps + Step(type = StepType.CALL, text = it.id, ms = 300)); add = false },
+        { add = false }
+    )
 }
 
 @Composable
@@ -160,7 +211,15 @@ private fun Nested(label: String, content: @Composable () -> Unit) {
 @Composable
 fun StepCard(s: Step, idx: Int, n: Int, onChange: (Step) -> Unit, onMove: (Int) -> Unit, onDelete: () -> Unit, onCopy: () -> Unit) {
     var edit by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+    val cur by Runner.currentStepId.collectAsState()
+    val active = cur == s.id
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    ) {
         Column(Modifier.padding(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(s.enabled, { onChange(s.copy(enabled = it)) })
@@ -178,6 +237,7 @@ fun StepCard(s: Step, idx: Int, n: Int, onChange: (Step) -> Unit, onMove: (Int) 
                     Nested("Dann:") { StepList(s.body) { onChange(s.copy(body = it)) } }
                     Nested("Sonst:") { StepList(s.elseBody) { onChange(s.copy(elseBody = it)) } }
                 }
+                StepType.ENSURE -> Nested("Falls nicht erfuellt, ausfuehren:") { StepList(s.body) { onChange(s.copy(body = it)) } }
                 StepType.LOOP, StepType.WHILE -> Nested("Innerhalb:") { StepList(s.body) { onChange(s.copy(body = it)) } }
                 else -> {}
             }
