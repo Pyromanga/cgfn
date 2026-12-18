@@ -98,6 +98,25 @@ Ist die Bedingung schon erfüllt, passiert nichts. Sonst werden die Aktionen aus
 
 ---
 
+## 4c. Neu in 0.3
+
+- **Flow-Editor im Flyover (✏ Editor):** Liste aller Schritte mit ◉/○ (an/aus), ↑ ↓, ⧉ (duplizieren), ✕, −⏱/+⏱ (Wartezeit), ▶ (Schritt testen) und 🎯/🖼/▭ (Ort, Bild oder Bereich im Spiel neu wählen). Dazu **↶ Zurück** und **🗑 Alles löschen** (mit Sicherheitsabfrage). Im Panel gibt es außerdem **↩ Letzten weg**.
+- **Größeres Flyover:** Standard „Groß". Mit **A− / A+** im Panel oder in der App unter „3. Bedienung" einstellbar.
+- **👁 Zeige:** blendet 10 s lang alle Suchbereiche, Tap-Punkte und Wisch-Linien deines Scripts ein (Nummer = Schrittnummer).
+- **Testen:** Im Schritt-Editor „Nur dieser Schritt" und „Ab hier bis Ende" (3 s Vorlauf zum Wechseln ins Spiel).
+- **Hängt-Erkennung** (Optionen): ändert sich der Bildschirm N Sekunden nicht, läuft ein Baustein (Recovery) oder das Script stoppt.
+- **UI-Elemente (🧱 Element):** bei normalen Apps Buttons/Texte über die Bedienungshilfe finden. Bei Spielen meist leer, dort Bild/Text nutzen.
+- **Mehrere Bilder pro Bedingung** („A oder B"), Bilder-Verwaltung auf der Startseite, Schritte kopieren/einfügen (⎘), Rückgängig im Editor, Backup aller Scripts.
+- **Globale Variablen:** Namen mit `$` am Anfang (z. B. `$runden`) bleiben über Läufe hinweg gespeichert.
+- **Neue Schritte:** Text eingeben, Zoomen (Pinch).
+- **Auslöser:** Schnelleinstellungen-Kachel „FlowTap", beide Lautstärke-Tasten (Stopp geht immer, Start nur wenn aktiviert), Auto-Start beim Öffnen einer App.
+- **Benachrichtigung** mit Stop-Knopf während des Laufs und Ergebnis am Ende, Vibration und optional Sprachausgabe. Der Bildschirm bleibt während des Laufs an.
+- **Statistik** pro Script (Läufe, Gesamtzeit).
+
+Hinweis: Weil die App jetzt Bildschirminhalte lesen kann (nur auf Abruf, für UI-Elemente), zeigt Android bei der Bedienungshilfe eine entsprechende Warnung.
+
+---
+
 ## 5. Schritt-Typen
 
 Tippen · Bild suchen & tippen · Wischen · Lang drücken · Warten · Warten bis (Bild/Farbe/Text/Variable/App) · Wenn/Sonst · Wiederholen (N oder endlos) · Solange · Schleife verlassen · Anderes Script · Variable setzen/erhöhen · Zahl lesen (OCR) · Zurück · Home · App starten · Log (`{variable}` wird ersetzt) · Script beenden
