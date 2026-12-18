@@ -150,6 +150,23 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
             }) { Text("+ 🧩") }
         }
         if (scripts.isEmpty()) Text("Noch nichts da. Erstelle ein Script oder nimm eins im Flyover auf (\"Rec\").")
+        TextButton(onClick = {
+            val login = Script(
+                name = "Login", module = true, description = "Wartet auf den Login-Button und tippt ihn",
+                steps = listOf(Step(type = StepType.TAP_IMAGE, cond = Cond(type = CondType.IMAGE), timeoutMs = 20000, ms = 1500))
+            )
+            val flow = Script(
+                name = "App starten + Login",
+                steps = listOf(
+                    Step(type = StepType.LAUNCH_APP, ms = 5000),
+                    Step(type = StepType.CALL, text = login.id, ms = 500),
+                    Step(type = StepType.LOG, text = "Login erledigt")
+                )
+            )
+            Store.save(login); Store.save(flow); Store.setCurrent(flow.id)
+            Toast.makeText(ctx, "Tippe auf \"App starten\" und waehle die App. Im Baustein \"Login\" nimmst du das Bild unter \"Direkt im Spiel neu waehlen\" auf.", Toast.LENGTH_LONG).show()
+            onEdit(flow.id)
+        }) { Text("Vorlage: App starten + Login anlegen") }
         val exp: (Script) -> Unit = { s -> exportId = s.id; exportLauncher.launch(s.name.ifBlank { "script" } + ".flowtap.zip") }
         scripts.filter { !it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
         if (scripts.any { it.module }) {
@@ -184,7 +201,10 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
 private fun ImageLibrary(scripts: List<Script>) {
     var open by remember { mutableStateOf(false) }
     var ids by remember(open, scripts) { mutableStateOf(Store.listTemplates()) }
+    var cropId by remember { mutableStateOf<String?>(null) }
+    var rev by remember { mutableStateOf(0) }
     val used = remember(scripts) { scripts.flatMap { s -> s.allConds().flatMap { it.templateIds() } }.groupingBy { it }.eachCount() }
+    ImageCropHost(cropId) { cropId = null; rev++ }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(
@@ -195,18 +215,24 @@ private fun ImageLibrary(scripts: List<Script>) {
             if (open) {
                 if (ids.isEmpty()) Text("Noch keine Bilder.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    ids.forEach { id ->
+                    key(rev) { ids.forEach { id ->
                         val n = used[id] ?: 0
                         Column(Modifier.padding(4.dp)) {
-                            Store.template(id)?.let { Image(it.asImageBitmap(), null, Modifier.size(72.dp)) }
+                            Store.template(id)?.let { Image(it.asImageBitmap(), null, Modifier.size(72.dp).clickable { cropId = id }) }
+                            TextButton(onClick = { cropId = id }) { Text("✂ Zuschneiden") }
                             Text(if (n == 0) "unbenutzt" else "${n}x genutzt", style = MaterialTheme.typography.bodySmall)
                             if (n == 0) TextButton(onClick = { Store.deleteTemplate(id); ids = Store.listTemplates() }) { Text("Loeschen") }
                         }
-                    }
+                    } }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ImageCropHost(cropId: String?, onClose: () -> Unit) {
+    if (cropId != null) ImageCropDialog(cropId, onClose)
 }
 
 @Composable

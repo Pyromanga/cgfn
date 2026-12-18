@@ -137,13 +137,34 @@ object Store {
         return bmp
     }
 
+    /** Bild ersetzen (z.B. nach dem Zuschneiden); das Original wird einmalig als <id>.orig.png gesichert */
+    fun replaceTemplate(id: String, bmp: Bitmap) {
+        val cur = File(tplDir, "$id.png")
+        val orig = File(tplDir, "$id.orig.png")
+        if (!orig.exists() && cur.exists()) cur.copyTo(orig)
+        cur.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        tplCache[id] = bmp
+    }
+
+    fun hasOriginal(id: String): Boolean = File(tplDir, "$id.orig.png").exists()
+
+    fun restoreOriginal(id: String): Boolean {
+        val orig = File(tplDir, "$id.orig.png")
+        if (!orig.exists()) return false
+        val bmp = BitmapFactory.decodeFile(orig.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }) ?: return false
+        replaceTemplate(id, bmp)
+        orig.delete()
+        return true
+    }
+
     fun deleteTemplate(id: String) {
+        File(tplDir, "$id.orig.png").delete()
         File(tplDir, "$id.png").delete()
         tplCache.remove(id)
     }
 
     fun listTemplates(): List<String> =
-        tplDir.listFiles { f -> f.extension == "png" }.orEmpty().sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
+        tplDir.listFiles { f -> f.extension == "png" && !f.name.endsWith(".orig.png") }.orEmpty().sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
 
     // ---------- Export / Import (ZIP: scripts/*.json + templates/*.png) ----------
 

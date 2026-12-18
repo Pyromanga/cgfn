@@ -28,6 +28,8 @@ private fun toggleTemplate(c: Cond, id: String): Cond {
 @Composable
 fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = CondType.values().toList()) {
     var appPick by remember { mutableStateOf(false) }
+    var crop by remember { mutableStateOf<String?>(null) }
+    var rev by remember { mutableStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (allowed.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -45,6 +47,7 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = Cond
                     Text("Noch keine Bilder. Im Flyover mit \"Bild\" aufnehmen.", style = MaterialTheme.typography.bodySmall)
                 }
                 Text("Mehrere Bilder antippen: gilt, wenn irgendeines davon gefunden wird.", style = MaterialTheme.typography.bodySmall)
+                key(rev) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     ids.forEach { id ->
                         val bmp = Store.template(id)
@@ -57,6 +60,10 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = Cond
                             if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(64.dp))
                         }
                     }
+                }
+                }
+                if (c.template.isNotBlank()) {
+                    TextButton(onClick = { crop = c.template }) { Text("✂ Gewaehltes Bild zuschneiden") }
                 }
                 Text("Trefferschwelle %.2f".format(c.threshold))
                 Slider(c.threshold, { onChange(c.copy(threshold = it)) }, valueRange = 0.5f..1f)
@@ -107,5 +114,6 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = Cond
             }
         }
     }
+    crop?.let { id -> ImageCropDialog(id) { crop = null; rev++ } }
     if (appPick) AppPickerDialog({ onChange(c.copy(text = it)); appPick = false }, { appPick = false })
 }
