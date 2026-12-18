@@ -1,6 +1,7 @@
 package dev.flowtap.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,13 +21,21 @@ fun EditorScreen(id: String, onBack: () -> Unit) {
         return
     }
     var tab by remember { mutableStateOf(0) }
-    val upd: (Script) -> Unit = { Store.save(it) }
+    val history = remember(id) { mutableStateListOf<Script>() }
+    val upd: (Script) -> Unit = { n ->
+        if (n.steps != script.steps || n.watchers != script.watchers) {
+            history.add(script)
+            if (history.size > 30) history.removeAt(0)
+        }
+        Store.save(n)
+    }
     var name by remember(id) { mutableStateOf(script.name) }
 
     CompositionLocalProvider(LocalScriptId provides id) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
+            TextButton(onClick = { Store.save(history.removeAt(history.lastIndex)) }, enabled = history.isNotEmpty()) { Text("↶") }
             OutlinedTextField(
                 name, { name = it; upd(script.copy(name = it)) }, singleLine = true,
                 label = { Text("Name") }, modifier = Modifier.weight(1f)
@@ -101,7 +110,19 @@ private fun OptionsTab(script: Script, upd: (Script) -> Unit) {
         Text("Erkennung & Limits", style = MaterialTheme.typography.titleMedium)
         NumField("Such-Intervall (ms)", script.pollMs, { upd(script.copy(pollMs = it.coerceAtLeast(50))) }, Modifier.fillMaxWidth())
         NumField("Max. Laufzeit in Sekunden (0 = unbegrenzt)", script.maxRuntimeSec.toLong(), { upd(script.copy(maxRuntimeSec = it.toInt().coerceAtLeast(0))) }, Modifier.fillMaxWidth())
+        Text("Haengt-Erkennung", style = MaterialTheme.typography.titleMedium)
+        Text("Aendert sich der Bildschirm so lange nicht, wird der gewaehlte Baustein ausgefuehrt (oder das Script gestoppt). 0 = aus.", style = MaterialTheme.typography.bodySmall)
+        NumField("Sekunden ohne Bildaenderung", script.stuckSec.toLong(), { upd(script.copy(stuckSec = it.toInt().coerceAtLeast(0))) }, Modifier.fillMaxWidth())
+        val mods = Store.scripts.collectAsState().value.filter { it.module && it.id != script.id }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("Nur stoppen", script.stuckModule.isEmpty()) { upd(script.copy(stuckModule = "")) }
+            mods.forEach { m -> Chip("🧩 " + m.name, script.stuckModule == m.id) { upd(script.copy(stuckModule = m.id)) } }
+        }
         Text("Auto-Auswahl", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(script.autoStart, { upd(script.copy(autoStart = it)) })
+            Text("Automatisch starten, wenn die App oeffnet (5 s Vorlauf)")
+        }
         Text("Ist hier eine App eingetragen, waehlt das Flyover dieses Script automatisch, sobald die App im Vordergrund ist.", style = MaterialTheme.typography.bodySmall)
         key(script.targetPackage) { TextF("Paketname der App", script.targetPackage, { upd(script.copy(targetPackage = it)) }, Modifier.fillMaxWidth()) }
         TextButton(onClick = { appPick = true }) { Text("Aus App-Liste waehlen") }

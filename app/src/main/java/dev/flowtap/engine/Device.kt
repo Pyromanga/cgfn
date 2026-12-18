@@ -3,6 +3,8 @@ package dev.flowtap.engine
 import android.graphics.Bitmap
 
 /** Alles, was die Engine vom Geraet braucht. Implementiert vom AccessibilityService. */
+data class NodeHit(val cx: Float, val cy: Float, val text: String, val viewId: String)
+
 interface Device {
     val width: Int
     val height: Int
@@ -13,4 +15,10 @@ interface Device {
     fun home()
     fun launch(pkg: String): Boolean
     fun foregroundPackage(): String
+    /** UI-Element ueber den Accessibility-Baum finden (Text/Beschreibung oder View-ID) */
+    fun findNode(text: String, viewId: String): NodeHit?
+    /** Kleinstes beschriftetes Element unter einem Bildschirmpunkt */
+    fun nodeAt(x: Float, y: Float): NodeHit?
+    suspend fun pinch(cx: Float, cy: Float, r1: Float, r2: Float, durMs: Long)
+    fun typeText(text: String): Boolean
 }

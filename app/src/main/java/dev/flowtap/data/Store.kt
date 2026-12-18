@@ -37,6 +37,34 @@ object Store {
 
     private val prefs get() = app.getSharedPreferences("flowtap", Context.MODE_PRIVATE)
 
+    private val _speak = MutableStateFlow(false)
+    val speak: StateFlow<Boolean> = _speak
+    private val _volumeStart = MutableStateFlow(false)
+    /** Beide Lautstaerke-Tasten gleichzeitig: Lauf starten/stoppen (Stoppen geht immer) */
+    val volumeStart: StateFlow<Boolean> = _volumeStart
+    private val _uiScale = MutableStateFlow(1.3f)
+    val uiScale: StateFlow<Float> = _uiScale
+
+    fun setSpeak(v: Boolean) { _speak.value = v; prefs.edit().putBoolean("speak", v).apply() }
+    fun setVolumeStart(v: Boolean) { _volumeStart.value = v; prefs.edit().putBoolean("volstart", v).apply() }
+    fun setUiScale(v: Float) { _uiScale.value = v; prefs.edit().putFloat("uiscale", v).apply() }
+
+    // Globale Variablen: Namen mit "$" am Anfang bleiben ueber Laeufe hinweg erhalten
+    private var globals: MutableMap<String, Int> = HashMap()
+    fun global(name: String): Int = globals[name] ?: 0
+    fun setGlobal(name: String, v: Int) {
+        globals[name] = v
+        val m: Map<String, Int> = globals
+        prefs.edit().putString("globals", json.encodeToString(m)).apply()
+    }
+
+    // Statistik pro Script
+    fun addRun(id: String, ms: Long) {
+        prefs.edit().putInt("runs_$id", runs(id) + 1).putLong("ms_$id", runMs(id) + ms).apply()
+    }
+    fun runs(id: String): Int = prefs.getInt("runs_$id", 0)
+    fun runMs(id: String): Long = prefs.getLong("ms_$id", 0L)
+
     fun init(ctx: Context) {
         if (::app.isInitialized) return
         app = ctx.applicationContext
@@ -44,6 +72,11 @@ object Store {
         tplDir = File(app.filesDir, "templates").also { it.mkdirs() }
         _currentId.value = prefs.getString("current", "") ?: ""
         _projection.value = prefs.getBoolean("projection", android.os.Build.VERSION.SDK_INT < 30)
+        _speak.value = prefs.getBoolean("speak", false)
+        _volumeStart.value = prefs.getBoolean("volstart", false)
+        _uiScale.value = prefs.getFloat("uiscale", 1.3f)
+        runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
+            .getOrNull()?.let { globals = HashMap(it) }
         reload()
     }
 
@@ -104,6 +137,11 @@ object Store {
         return bmp
     }
 
+    fun deleteTemplate(id: String) {
+        File(tplDir, "$id.png").delete()
+        tplCache.remove(id)
+    }
+
     fun listTemplates(): List<String> =
         tplDir.listFiles { f -> f.extension == "png" }.orEmpty().sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
 
@@ -120,6 +158,27 @@ object Store {
         ZipOutputStream(out).use { zip ->
             val tpls = HashSet<String>()
             scripts.values.forEach { s ->
+                zip.putNextEntry(ZipEntry("scripts/${s.id}.json"))
+                zip.write(json.encodeToString(s).toByteArray())
+                zip.closeEntry()
+                tpls += s.allTemplates()
+            }
+            tpls.forEach { id ->
+                val f = File(tplDir, "$id.png")
+                if (f.exists()) {
+                    zip.putNextEntry(ZipEntry("templates/$id.png"))
+                    f.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /** Backup: alle Scripts + alle verwendeten Bilder */
+    fun exportAll(out: OutputStream) {
+        ZipOutputStream(out).use { zip ->
+            val tpls = HashSet<String>()
+            _scripts.value.forEach { s ->
                 zip.putNextEntry(ZipEntry("scripts/${s.id}.json"))
                 zip.write(json.encodeToString(s).toByteArray())
                 zip.closeEntry()

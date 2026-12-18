@@ -24,13 +24,17 @@ data class Region(val x: Float = 0f, val y: Float = 0f, val w: Float = 1f, val h
 }
 
 enum class CondType(val label: String) {
-    IMAGE("Bild"), PIXEL("Pixelfarbe"), TEXT("Text (OCR)"), VAR("Variable"), APP("App im Vordergrund")
+    IMAGE("Bild"), PIXEL("Pixelfarbe"), TEXT("Text (OCR)"), NODE("UI-Element"), VAR("Variable"), APP("App im Vordergrund")
 }
 
 @Serializable
 data class Cond(
     val type: CondType = CondType.IMAGE,
     val template: String = "",
+    /** Weitere Bilder: Bedingung gilt, wenn irgendeines davon gefunden wird ("Button A oder B") */
+    val extra: List<String> = emptyList(),
+    /** UI-Element ueber die Bedienungshilfe (bei normalen Apps; Spiele haben meist keinen UI-Baum) */
+    val viewId: String = "",
     val region: Region = Region.FULL,
     val threshold: Float = 0.85f,
     val x: Float = 0.5f,
@@ -47,7 +51,7 @@ data class Cond(
 
 enum class StepType(val label: String, val hint: String) {
     TAP("Tippen", "Fester Punkt"),
-    TAP_IMAGE("Bild suchen & tippen", "Sucht ein Bild (optional in einem Bereich) und tippt drauf"),
+    TAP_IMAGE("Finden & tippen", "Sucht Bild / Text / UI-Element / Farbe und tippt darauf"),
     SWIPE("Wischen", "Von A nach B"),
     LONG_PRESS("Lang druecken", "Punkt gedrueckt halten"),
     WAIT("Warten", "Feste Zeit (optional zufaellig)"),
@@ -65,6 +69,8 @@ enum class StepType(val label: String, val hint: String) {
     BACK("Zurueck-Taste", ""),
     HOME("Home-Taste", ""),
     LAUNCH_APP("App starten", "Per Paketname"),
+    TYPE_TEXT("Text eingeben", "In das gerade fokussierte Eingabefeld (vorher antippen)"),
+    PINCH("Zoomen (Pinch)", "Zwei Finger auseinander oder zusammen"),
     LOG("Log-Nachricht", "Text, {variable} wird ersetzt"),
     STOP("Script beenden", "")
 }
@@ -123,6 +129,11 @@ data class Script(
     /** Baustein = wiederverwendbarer Teil-Flow (wird in anderen Scripts per "aufrufen" eingebunden) */
     val module: Boolean = false,
     val description: String = "",
+    /** Haengt-Erkennung: Bild aendert sich N Sekunden nicht mehr (0 = aus) -> Baustein ausfuehren oder stoppen */
+    val stuckSec: Int = 0,
+    val stuckModule: String = "",
+    /** Startet automatisch (nach 5 s Vorlauf), sobald targetPackage in den Vordergrund kommt */
+    val autoStart: Boolean = false,
 )
 
 fun defaultStep(t: StepType): Step = when (t) {
@@ -137,6 +148,7 @@ fun defaultStep(t: StepType): Step = when (t) {
     StepType.OCR_TO_VAR -> Step(type = t, name = "zahl", cond = Cond(type = CondType.TEXT))
     StepType.SWIPE -> Step(type = t, x = 0.5f, y = 0.7f, x2 = 0.5f, y2 = 0.3f, holdMs = 350, ms = 400)
     StepType.LONG_PRESS -> Step(type = t, holdMs = 800, ms = 400)
+    StepType.PINCH -> Step(type = t, x = 0.5f, y = 0.5f, x2 = 0.05f, y2 = 0.3f, holdMs = 500, ms = 400)
     else -> Step(type = t, ms = 400)
 }
 
@@ -146,16 +158,24 @@ private fun pct(v: Float) = (v * 100).toInt()
 
 fun Cond.describe(): String {
     val base = when (type) {
-        CondType.IMAGE -> "Bild ${template.take(4)} >= ${"%.2f".format(threshold)}" + if (region.isFull) "" else " [Bereich]"
+        CondType.IMAGE -> "Bild ${template.take(4)}" + (if (extra.isNotEmpty()) " (+${extra.size})" else "") + " >= ${"%.2f".format(threshold)}" + if (region.isFull) "" else " [Bereich]"
         CondType.PIXEL -> "Pixel (${pct(x)}%,${pct(y)}%) = #${"%06X".format(color and 0xFFFFFF)}"
         CondType.TEXT -> "Text \"$text\"" + if (region.isFull) "" else " [Bereich]"
+        CondType.NODE -> "Element " + (if (viewId.isNotBlank()) viewId.substringAfterLast('/') else "\"$text\"")
         CondType.VAR -> "$varName $op $value"
         CondType.APP -> "App $text"
     }
     return if (negate) "NICHT $base" else base
 }
 
-fun Step.describe(): String = when (type) {
+private val POST_TYPES = setOf(
+    StepType.TAP, StepType.TAP_IMAGE, StepType.SWIPE, StepType.LONG_PRESS, StepType.WAIT_COND, StepType.PINCH,
+    StepType.TYPE_TEXT, StepType.BACK, StepType.HOME, StepType.LAUNCH_APP
+)
+
+fun Step.describe(): String = describeCore() + if (type in POST_TYPES && ms > 0) "  ⏱${ms}ms" else ""
+
+fun Step.describeCore(): String = when (type) {
     StepType.TAP -> "Tippen (${pct(x)}%, ${pct(y)}%)"
     StepType.TAP_IMAGE -> "Tippe auf ${cond.describe()}"
     StepType.SWIPE -> "Wischen (${pct(x)},${pct(y)}) -> (${pct(x2)},${pct(y2)})"
@@ -176,6 +196,8 @@ fun Step.describe(): String = when (type) {
     StepType.HOME -> "Home-Taste"
     StepType.LAUNCH_APP -> "App starten: $text"
     StepType.LOG -> "Log: $text"
+    StepType.TYPE_TEXT -> "Text eingeben: \"$text\""
+    StepType.PINCH -> "Zoomen (${pct(x)}%, ${pct(y)}%) ${pct(x2)}% -> ${pct(y2)}%"
     StepType.STOP -> "Script beenden"
 }
 
@@ -187,6 +209,25 @@ fun List<Step>.walk(f: (Step) -> Unit) {
         s.body.walk(f)
         s.elseBody.walk(f)
     }
+}
+
+fun List<Step>.removeDeep(id: String): List<Step> =
+    filter { it.id != id }.map { it.copy(body = it.body.removeDeep(id), elseBody = it.elseBody.removeDeep(id)) }
+
+fun List<Step>.moveDeep(id: String, d: Int): List<Step> {
+    val i = indexOfFirst { it.id == id }
+    if (i >= 0) {
+        val j = i + d
+        if (j !in indices) return this
+        return toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
+    }
+    return map { it.copy(body = it.body.moveDeep(id, d), elseBody = it.elseBody.moveDeep(id, d)) }
+}
+
+fun List<Step>.dupDeep(id: String): List<Step> {
+    val i = indexOfFirst { it.id == id }
+    if (i >= 0) return toMutableList().also { it.add(i + 1, it[i].withNewIds()) }
+    return map { it.copy(body = it.body.dupDeep(id), elseBody = it.elseBody.dupDeep(id)) }
 }
 
 fun List<Step>.mapDeep(f: (Step) -> Step): List<Step> = map {
@@ -208,8 +249,12 @@ fun Script.allConds(): List<Cond> {
     return out
 }
 
-fun Script.allTemplates(): Set<String> =
-    allConds().filter { it.type == CondType.IMAGE && it.template.isNotBlank() }.map { it.template }.toSet()
+fun Cond.templateIds(): List<String> =
+    if (type != CondType.IMAGE) emptyList() else (listOf(template) + extra).filter { it.isNotBlank() }
+
+fun Script.allTemplates(): Set<String> = allConds().flatMap { it.templateIds() }.toSet()
+
+fun Step.withNewIds(): Step = copy(id = newId(), body = body.map { it.withNewIds() }, elseBody = elseBody.map { it.withNewIds() })
 
 fun Script.calledScripts(): Set<String> =
     allSteps().filter { it.type == StepType.CALL && it.text.isNotBlank() }.map { it.text }.toSet()

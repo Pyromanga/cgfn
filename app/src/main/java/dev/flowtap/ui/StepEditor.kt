@@ -1,7 +1,10 @@
 package dev.flowtap.ui
 
 import androidx.compose.foundation.background
+import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,13 +54,40 @@ fun condOpts(c: Cond): List<Pair<String, PendingKind>> = when (c.type) {
 private fun RepickSection(s: Step, save: () -> Unit) {
     val sid = LocalScriptId.current
     val opts: List<Pair<String, PendingKind>> = when (s.type) {
-        StepType.TAP, StepType.LONG_PRESS -> listOf("Punkt neu setzen" to PendingKind.POINT)
+        StepType.TAP, StepType.LONG_PRESS, StepType.PINCH -> listOf("Punkt neu setzen" to PendingKind.POINT)
         StepType.SWIPE -> listOf("Wisch-Linie neu ziehen" to PendingKind.SWIPE)
         StepType.OCR_TO_VAR -> listOf("Bereich neu ziehen" to PendingKind.AREA)
         StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE -> condOpts(s.cond)
         else -> emptyList()
     }
     if (opts.isNotEmpty() && sid.isNotEmpty()) RepickRow(sid, s.id, s.describe(), opts, save)
+}
+
+@Composable
+private fun TestSection(s: Step, save: () -> Unit) {
+    val sid = LocalScriptId.current
+    val ctx = LocalContext.current
+    if (sid.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Testen (3 s Vorlauf - danach schnell ins Spiel wechseln):", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("▶ Nur dieser Schritt", false) {
+                save()
+                Store.get(sid)?.let { Runner.start(it, listOf(s), delayMs = 3000) }
+                Toast.makeText(ctx, "Start in 3 s - wechsle ins Spiel", Toast.LENGTH_LONG).show()
+            }
+            if (Store.get(sid)?.steps?.any { it.id == s.id } == true) {
+                Chip("▶ Ab hier bis Ende", false) {
+                    save()
+                    Store.get(sid)?.let { sc ->
+                        val i = sc.steps.indexOfFirst { it.id == s.id }
+                        if (i >= 0) Runner.start(sc, sc.steps.drop(i), delayMs = 3000)
+                    }
+                    Toast.makeText(ctx, "Start in 3 s - wechsle ins Spiel", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -89,7 +119,7 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                         PostDelay(s, upd)
                     }
                     StepType.TAP_IMAGE -> {
-                        CondEditor(s.cond.copy(type = CondType.IMAGE), { upd(s.copy(cond = it)) }, onlyImage = true)
+                        CondEditor(s.cond, { upd(s.copy(cond = it)) }, allowed = listOf(CondType.IMAGE, CondType.TEXT, CondType.NODE, CondType.PIXEL))
                         TimeoutFields(s, upd)
                         PostDelay(s, upd)
                     }
@@ -130,11 +160,24 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                         TextButton(onClick = { appPick = true }) { Text("Aus App-Liste waehlen") }
                         PostDelay(s, upd, "Danach warten (ms)")
                     }
+                    StepType.TYPE_TEXT -> {
+                        TextF("Text", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
+                        Text("Das Eingabefeld muss vorher aktiv sein (z.B. per Tippen-Schritt davor).", style = MaterialTheme.typography.bodySmall)
+                        PostDelay(s, upd)
+                    }
+                    StepType.PINCH -> {
+                        PosFields("Mitte X %", "Mitte Y %", s.x, s.y, { upd(s.copy(x = it)) }, { upd(s.copy(y = it)) })
+                        PosFields("Start-Abstand % (Breite)", "End-Abstand % (Breite)", s.x2, s.y2, { upd(s.copy(x2 = it)) }, { upd(s.copy(y2 = it)) })
+                        Text("Start groesser als Ende = zusammenziehen, sonst auseinanderziehen.", style = MaterialTheme.typography.bodySmall)
+                        NumField("Dauer (ms)", s.holdMs, { upd(s.copy(holdMs = it)) }, Modifier.fillMaxWidth())
+                        PostDelay(s, upd)
+                    }
                     StepType.LOG -> TextF("Text ({variable} moeglich)", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
                     StepType.BACK, StepType.HOME -> PostDelay(s, upd)
                     StepType.BREAK, StepType.STOP, StepType.RETURN -> Text("Keine Einstellungen.")
                 }
                 RepickSection(s) { onSave(s) }
+                TestSection(s) { onSave(s) }
             }
         }
     )
@@ -187,10 +230,15 @@ fun StepList(steps: List<Step>, onChange: (List<Step>) -> Unit) {
                     if (j in steps.indices) onChange(steps.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t })
                 },
                 onDelete = { onChange(steps.filterIndexed { k, _ -> k != i }) },
-                onCopy = { onChange(steps.toMutableList().also { it.add(i + 1, s.copy(id = newId())) }) }
+                onCopy = { onChange(steps.toMutableList().also { it.add(i + 1, s.withNewIds()) }) }
             )
         }
-        OutlinedButton(onClick = { add = true }, Modifier.padding(top = 4.dp)) { Text("+ Schritt") }
+        val clip by StepClip.step.collectAsState()
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { add = true }) { Text("+ Schritt") }
+            val c = clip
+            if (c != null) OutlinedButton(onClick = { onChange(steps + c.withNewIds()) }) { Text("Einfuegen") }
+        }
     }
     if (add) AddStepDialog(
         modules,
@@ -229,6 +277,7 @@ fun StepCard(s: Step, idx: Int, n: Int, onChange: (Step) -> Unit, onMove: (Int) 
                 }
                 Mini("↑", idx > 0) { onMove(-1) }
                 Mini("↓", idx < n - 1) { onMove(1) }
+                Mini("⎘") { StepClip.step.value = s }
                 Mini("⧉") { onCopy() }
                 Mini("✕") { onDelete() }
             }

@@ -16,6 +16,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.flowtap.data.Store
@@ -43,9 +45,13 @@ enum class PickMode { REGION, POINT, SWIPE }
  */
 class Overlay(private val svc: FlowAccessibilityService) {
     private val wm = svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var posX = -1
+    private var posY = -1
 
-    private fun dp(v: Int) = (v * svc.resources.displayMetrics.density).toInt()
+    private val sc: Float get() = Store.uiScale.value
+    private fun dp(v: Int) = (v * svc.resources.displayMetrics.density * sc).toInt()
+    private fun sp(v: Float) = v * sc
     private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = r.toFloat() }
     private fun circle(color: Int) = GradientDrawable().apply { setColor(color); shape = GradientDrawable.OVAL }
 
@@ -73,7 +79,26 @@ class Overlay(private val svc: FlowAccessibilityService) {
         observe()
     }
 
+    fun rebuild() {
+        if (!attached) return
+        val was = expanded
+        posX = params.x; posY = params.y
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        hideDebug(); closeEditor()
+        runCatching { wm.removeView(container) }
+        attached = false
+        show()
+        setExpanded(was)
+    }
+
+    private fun rescale(d: Float) {
+        Store.setUiScale((Store.uiScale.value + d).coerceIn(0.8f, 2.2f))
+        rebuild()
+    }
+
     fun destroy() {
+        hideDebug(); closeEditor()
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         if (attached) runCatching { wm.removeView(container) }
         attached = false
@@ -87,7 +112,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
 
     private fun btn(label: String, onClick: () -> Unit) = TextView(svc).apply {
         text = label
-        textSize = 12f
+        textSize = sp(12f)
         setTextColor(Color.WHITE)
         setPadding(dp(8), dp(7), dp(8), dp(7))
         background = round(0xFF3C4043.toInt(), dp(8))
@@ -107,27 +132,27 @@ class Overlay(private val svc: FlowAccessibilityService) {
             text = "FT"
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = sp(13f)
             typeface = Typeface.DEFAULT_BOLD
             background = circle(0xCC3949AB.toInt())
             layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
         }
         scriptLabel = TextView(svc).apply {
-            setTextColor(Color.WHITE); textSize = 13f; maxLines = 1; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); textSize = sp(13f); maxLines = 1; gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        pkgLabel = TextView(svc).apply { setTextColor(0xFF9AA0A6.toInt()); textSize = 10f; maxLines = 1 }
+        pkgLabel = TextView(svc).apply { setTextColor(0xFF9AA0A6.toInt()); textSize = sp(10f); maxLines = 1 }
         logView = TextView(svc).apply {
-            setTextColor(0xFFBDC1C6.toInt()); textSize = 10f
+            setTextColor(0xFFBDC1C6.toInt()); textSize = sp(10f)
             setPadding(dp(4), dp(4), dp(4), 0)
         }
         runBtn = btn("▶ Start") { toggleRun() }
         statusView = TextView(svc).apply {
-            setTextColor(Color.WHITE); textSize = 11f; maxLines = 3
+            setTextColor(Color.WHITE); textSize = sp(11f); maxLines = 3
             setPadding(dp(8), dp(5), dp(8), dp(5))
             background = round(0xCC202124.toInt(), dp(8))
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(dp(230), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
+            layoutParams = LinearLayout.LayoutParams(minOf(dp(240), (svc.width * 0.9f).toInt()), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
         }
         pendBtn = btn("🎯") { doPending() }
         pendRow = row(pendBtn, btn("✕") { Pending.req.value = null }).apply { visibility = View.GONE }
@@ -137,15 +162,17 @@ class Overlay(private val svc: FlowAccessibilityService) {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = round(0xE6202124.toInt(), dp(12))
             visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(minOf(dp(300), (svc.width * 0.96f).toInt()), LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(pkgLabel)
             addView(pendRow)
             addView(row(btn("◀") { cycle(-1) }, scriptLabel, btn("▶") { cycle(1) }))
             addView(row(btn("＋ Script") { newScript(false) }, btn("🧩 Baustein") { newScript(true) }))
             addView(row(runBtn, btn("● Rec") { startRec() }, btn("🔍 Scan") { scan() }))
-            addView(row(btn("＋ Tap") { addTap() }, btn("🖼 Bild") { addImage(false) }, btn("⏳ Warte auf Bild") { addImage(true) }))
+            addView(row(btn("＋ Tap") { addTap() }, btn("🖼 Bild") { addImage(false) }, btn("⏳ Warte") { addImage(true) }))
             addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
-            addView(row(btn("📎 App binden") { bindApp() }, btn("🧹 Log") { RunLog.clear() }, btn("▾ Zu") { setExpanded(false) }))
+            addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
+            addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
+            addView(row(btn("A−") { rescale(-0.2f) }, btn("A+") { rescale(0.2f) }, btn("▾ Zu") { setExpanded(false) }))
             addView(logView)
         }
 
@@ -163,7 +190,8 @@ class Overlay(private val svc: FlowAccessibilityService) {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(8); y = dp(120)
+            x = if (posX < 0) dp(8) else posX
+            y = if (posY < 0) dp(120) else posY
         }
 
         handle.setOnTouchListener(object : View.OnTouchListener {
@@ -244,6 +272,10 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 handle.text = if (r) "■" else "FT"
                 handle.background = circle(if (r) 0xCCD32F2F.toInt() else 0xCC3949AB.toInt())
                 runBtn.text = if (r) "■ Stop" else "▶ Start"
+                // Bildschirm waehrend des Laufs wach halten
+                params.flags = if (r) params.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                else params.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+                runCatching { wm.updateViewLayout(container, params) }
                 if (r) setExpanded(false)
                 statusView.visibility = if (r && statusView.text.isNotEmpty()) View.VISIBLE else View.GONE
             }
@@ -283,6 +315,10 @@ class Overlay(private val svc: FlowAccessibilityService) {
                     if (Store.currentScriptId.value != it.id) {
                         Store.setCurrent(it.id)
                         RunLog.add("Script automatisch gewaehlt: ${it.name}")
+                    }
+                    if (it.autoStart) {
+                        RunLog.add("Auto-Start in 5 s (Stop: roter Punkt)")
+                        Runner.start(it, delayMs = 5000)
                     }
                 }
             }
@@ -367,6 +403,218 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 val roi = Region(p[0], p[1], p[2], p[3]).padded(0.12f)
                 applyCond(r) { it.copy(template = id, region = roi) }
             }
+        }
+    }
+
+    // ---------- Aenderungen am aktuellen Script (mit Rueckgaengig) ----------
+
+    private val undoStack = ArrayList<Script>()
+
+    private fun modify(f: (List<Step>) -> List<Step>) {
+        val s = Store.get(Store.currentScriptId.value) ?: run { RunLog.add("Kein Script"); return }
+        undoStack.add(s)
+        if (undoStack.size > 30) undoStack.removeAt(0)
+        Store.save(s.copy(steps = f(s.steps)))
+    }
+
+    private fun undo() {
+        val prev = undoStack.removeLastOrNull()
+        if (prev == null) { RunLog.add("Nichts zum Rueckgaengigmachen"); return }
+        Store.save(prev)
+        RunLog.add("Rueckgaengig gemacht")
+    }
+
+    /** Element (Button/Text) per Bedienungshilfe waehlen - nur bei normalen Apps, Spiele haben meist keinen UI-Baum */
+    private fun addElement() = pick(PickMode.POINT, "Tippe auf das UI-Element (Button/Text)") { _, r ->
+        val n = svc.nodeAt(r[0] * svc.width, r[1] * svc.height)
+        if (n == null) RunLog.add("Kein UI-Element erkannt (Spiel? Dann Bild oder Text nutzen)")
+        else append(Step(type = StepType.TAP_IMAGE, cond = Cond(type = CondType.NODE, text = n.text, viewId = n.viewId), timeoutMs = 5000, ms = 400))
+    }
+
+    // ---------- Markierungen einblenden (Suchbereiche, Tap-Punkte) ----------
+
+    private var debugView: View? = null
+
+    private fun hideDebug() {
+        debugView?.let { v -> runCatching { wm.removeView(v) } }
+        debugView = null
+    }
+
+    private fun toggleDebug() {
+        if (debugView != null) { hideDebug(); return }
+        val s = Store.get(Store.currentScriptId.value) ?: run { RunLog.add("Kein Script"); return }
+        val items = ArrayList<DebugItem>()
+        fun addCond(c: Cond, label: String) {
+            when (c.type) {
+                CondType.IMAGE, CondType.TEXT -> if (!c.region.isFull) items.add(DebugItem(0, c.region.x, c.region.y, c.region.w, c.region.h, label))
+                CondType.PIXEL -> items.add(DebugItem(1, c.x, c.y, 0f, 0f, label))
+                else -> {}
+            }
+        }
+        var n = 0
+        s.allSteps().forEach { st ->
+            n++
+            val lb = "$n"
+            when (st.type) {
+                StepType.TAP, StepType.LONG_PRESS, StepType.PINCH -> items.add(DebugItem(1, st.x, st.y, 0f, 0f, lb))
+                StepType.SWIPE -> items.add(DebugItem(2, st.x, st.y, st.x2, st.y2, lb))
+                StepType.OCR_TO_VAR -> if (!st.cond.region.isFull) items.add(DebugItem(0, st.cond.region.x, st.cond.region.y, st.cond.region.w, st.cond.region.h, lb))
+                StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE -> addCond(st.cond, lb)
+                else -> {}
+            }
+        }
+        s.watchers.forEach { addCond(it.cond, "W") }
+        val v = DebugView(svc, items, dp(14).toFloat())
+        wm.addView(v, fullParams().apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE })
+        debugView = v
+        RunLog.add("${items.size} Markierungen sichtbar (10 s, Nummer = Schritt)")
+        scope.launch { delay(10000); if (debugView === v) hideDebug() }
+    }
+
+    // ---------- Flow-Editor im Flyover: Schritte ansehen, sortieren, loeschen, testen ----------
+
+    private var editorView: View? = null
+    private var editorList: LinearLayout? = null
+    private var editorTitle: TextView? = null
+    private var editorJob: kotlinx.coroutines.Job? = null
+    private var resetArmed = false
+
+    private fun closeEditor() {
+        editorJob?.cancel(); editorJob = null
+        editorView?.let { v -> runCatching { wm.removeView(v) } }
+        editorView = null; editorList = null; editorTitle = null
+    }
+
+    private fun openEditor() {
+        if (editorView != null) { closeEditor(); return }
+        val w = minOf(dp(560), (svc.width * 0.96f).toInt())
+        val h = (svc.height * 0.72f).toInt()
+        val title = TextView(svc).apply {
+            setTextColor(Color.WHITE); textSize = sp(14f); typeface = Typeface.DEFAULT_BOLD; maxLines = 1; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val list = LinearLayout(svc).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(svc).apply {
+            addView(list)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val resetBtn = btn("🗑 Alles loeschen") {}
+        resetBtn.setOnClickListener {
+            if (!resetArmed) {
+                resetArmed = true
+                resetBtn.text = "⚠ Sicher? Nochmal tippen"
+                scope.launch { delay(3000); resetArmed = false; resetBtn.text = "🗑 Alles loeschen" }
+            } else {
+                resetArmed = false
+                resetBtn.text = "🗑 Alles loeschen"
+                modify { emptyList() }
+                RunLog.add("Script geleert")
+            }
+        }
+        val root = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = round(0xF2202124.toInt(), dp(14))
+            addView(row(btn("◀") { cycle(-1) }, title, btn("▶") { cycle(1) }))
+            addView(row(btn("↶ Zurueck") { undo() }, resetBtn, btn("✕ Zu") { closeEditor() }))
+            addView(scroll)
+        }
+        val p = WindowManager.LayoutParams(
+            w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER }
+        wm.addView(root, p)
+        editorView = root; editorList = list; editorTitle = title
+        editorJob = scope.launch {
+            combine(Store.scripts, Store.currentScriptId) { _, _ -> Unit }.collect { renderEditor() }
+        }
+    }
+
+    private fun renderEditor() {
+        val list = editorList ?: return
+        list.removeAllViews()
+        val s = Store.get(Store.currentScriptId.value)
+        editorTitle?.text = if (s == null) "(kein Script)" else (if (s.module) "🧩 " else "") + s.name + "  (${s.steps.size})"
+        if (s == null) return
+        if (s.steps.isEmpty()) {
+            list.addView(TextView(svc).apply {
+                text = "Noch leer. Nimm im Panel Schritte auf (＋ Tap, 🖼 Bild, ● Rec ...)."
+                setTextColor(0xFFBDC1C6.toInt()); textSize = sp(12f); setPadding(dp(6), dp(10), dp(6), dp(10))
+            })
+        }
+        var n = 0
+        fun addRows(steps: List<Step>, depth: Int) {
+            for (st in steps) {
+                n++
+                list.addView(stepRow(n, st, depth))
+                addRows(st.body, depth + 1)
+                addRows(st.elseBody, depth + 1)
+            }
+        }
+        addRows(s.steps, 0)
+    }
+
+    private fun repickKinds(st: Step): List<Pair<String, PendingKind>> = when (st.type) {
+        StepType.TAP, StepType.LONG_PRESS, StepType.PINCH -> listOf("🎯" to PendingKind.POINT)
+        StepType.SWIPE -> listOf("🎯" to PendingKind.SWIPE)
+        StepType.OCR_TO_VAR -> listOf("▭" to PendingKind.AREA)
+        StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE -> when (st.cond.type) {
+            CondType.IMAGE -> listOf("🖼" to PendingKind.NEWIMAGE, "▭" to PendingKind.AREA)
+            CondType.TEXT -> listOf("▭" to PendingKind.AREA)
+            CondType.PIXEL -> listOf("🎯" to PendingKind.PIXEL)
+            else -> emptyList()
+        }
+        else -> emptyList()
+    }
+
+    private fun startRepick(st: Step, kind: PendingKind) {
+        Pending.req.value = PendingReq(Store.currentScriptId.value, st.id, kind, st.describe().take(24))
+        closeEditor()
+        doPending()
+    }
+
+    private fun adjustMs(id: String, dir: Int) = modify { steps ->
+        steps.mapDeep { x ->
+            if (x.id != id) x else {
+                val d = if (x.ms >= 2000) 500L else if (x.ms >= 500) 250L else 100L
+                x.copy(ms = (x.ms + dir * d).coerceAtLeast(0))
+            }
+        }
+    }
+
+    private fun testStep(st: Step) {
+        val s = Store.get(Store.currentScriptId.value) ?: return
+        closeEditor()
+        Runner.start(s, listOf(st), delayMs = 3000)
+    }
+
+    private fun stepRow(n: Int, st: Step, depth: Int): View {
+        val active = Runner.currentStepId.value == st.id
+        val txt = TextView(svc).apply {
+            text = "  ".repeat(depth) + "$n. " + (if (st.enabled) "" else "(aus) ") + st.describe()
+            setTextColor(if (st.enabled) Color.WHITE else 0xFF80868B.toInt()); textSize = sp(12f)
+        }
+        val line = LinearLayout(svc).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(btn(if (st.enabled) "◉" else "○") { modify { l -> l.mapDeep { x -> if (x.id == st.id) x.copy(enabled = !x.enabled) else x } } })
+            addView(btn("↑") { modify { l -> l.moveDeep(st.id, -1) } })
+            addView(btn("↓") { modify { l -> l.moveDeep(st.id, 1) } })
+            addView(btn("⧉") { modify { l -> l.dupDeep(st.id) } })
+            addView(btn("✕") { modify { l -> l.removeDeep(st.id) } })
+            addView(btn("−⏱") { adjustMs(st.id, -1) })
+            addView(btn("+⏱") { adjustMs(st.id, 1) })
+            addView(btn("▶") { testStep(st) })
+            repickKinds(st).forEach { k -> addView(btn(k.first) { startRepick(st, k.second) }) }
+        }
+        return LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(if (active) 0xFF1A73E8.toInt() else 0xFF303134.toInt(), dp(8))
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { setMargins(0, dp(3), 0, dp(3)) }
+            addView(txt)
+            addView(HorizontalScrollView(svc).apply { addView(line) })
         }
     }
 
@@ -596,5 +844,40 @@ class PickerView(
             }
         }
         return true
+    }
+}
+
+
+private class DebugItem(val kind: Int, val a: Float, val b: Float, val c: Float, val d: Float, val label: String)
+
+/** Zeichnet Suchbereiche (Rechtecke), Tap-Punkte (Fadenkreuz) und Wisch-Linien ueber den Bildschirm. */
+private class DebugView(ctx: Context, private val items: List<DebugItem>, private val textPx: Float) : View(ctx) {
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF00E5FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFEA00.toInt() }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFEA00.toInt(); typeface = Typeface.DEFAULT_BOLD }
+
+    override fun onDraw(cv: Canvas) {
+        txt.textSize = textPx
+        val w = width.toFloat(); val h = height.toFloat()
+        for (it in items) {
+            when (it.kind) {
+                0 -> {
+                    cv.drawRect(it.a * w, it.b * h, (it.a + it.c) * w, (it.b + it.d) * h, stroke)
+                    cv.drawText(it.label, it.a * w + 8, it.b * h + textPx, txt)
+                }
+                1 -> {
+                    val x = it.a * w; val y = it.b * h
+                    cv.drawLine(x - 30, y, x + 30, y, stroke); cv.drawLine(x, y - 30, x, y + 30, stroke)
+                    cv.drawCircle(x, y, 8f, fill)
+                    cv.drawText(it.label, x + 14, y - 10, txt)
+                }
+                else -> {
+                    cv.drawLine(it.a * w, it.b * h, it.c * w, it.d * h, stroke)
+                    cv.drawCircle(it.a * w, it.b * h, 10f, fill)
+                    cv.drawCircle(it.c * w, it.d * h, 10f, stroke)
+                    cv.drawText(it.label, it.a * w + 14, it.b * h - 10, txt)
+                }
+            }
+        }
     }
 }

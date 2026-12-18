@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- damit wir installierte Apps auflisten/starten koennen (App-Picker, "App starten"-Schritt) -->
     <queries>
@@ -34,6 +35,19 @@
             android:name=".service.CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <receiver android:name=".service.StopReceiver" android:exported="false" />
+
+        <service
+            android:name=".service.RunTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="FlowTap"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".service.FlowAccessibilityService"

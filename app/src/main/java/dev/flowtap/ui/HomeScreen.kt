@@ -17,7 +17,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.flowtap.data.Store
 import dev.flowtap.engine.RunLog
-import dev.flowtap.model.Script
+import dev.flowtap.model.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.asImageBitmap
 import dev.flowtap.service.CaptureService
 import dev.flowtap.service.FlowAccessibilityService
 import kotlinx.coroutines.delay
@@ -40,6 +44,13 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
 
     var exportId by remember { mutableStateOf("") }
     var deleteId by remember { mutableStateOf("") }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            runCatching { ctx.contentResolver.openOutputStream(uri)?.use { Store.exportAll(it) } }
+                .onSuccess { Toast.makeText(ctx, "Backup gespeichert", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(ctx, "Fehler: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         val s = Store.get(exportId)
         if (uri != null && s != null) {
@@ -97,6 +108,35 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
             }
         }
 
+        val scale by Store.uiScale.collectAsState()
+        val speak by Store.speak.collectAsState()
+        val vol by Store.volumeStart.collectAsState()
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("3. Bedienung", style = MaterialTheme.typography.titleMedium)
+                Text("Groesse des Flyovers")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Normal" to 1.0f, "Gross" to 1.3f, "Sehr gross" to 1.8f).forEach { p ->
+                        Chip(p.first, kotlin.math.abs(scale - p.second) < 0.15f) {
+                            Store.setUiScale(p.second)
+                            FlowAccessibilityService.instance?.overlay?.rebuild()
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(speak, { Store.setSpeak(it) }); Text("Sprachausgabe (Start/Ende)")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(vol, { Store.setVolumeStart(it) }); Text("Beide Lautstaerke-Tasten = Start/Stop (Stop geht immer)")
+                }
+                Text(
+                    "Tipp: Fuege die Kachel \"FlowTap\" zu den Schnelleinstellungen hinzu - Start/Stop ohne Flyover.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+                )
+                OutlinedButton(onClick = { backupLauncher.launch("flowtap-backup.zip") }) { Text("Backup aller Scripts + Bilder") }
+            }
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Scripts", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import") }
@@ -117,6 +157,8 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
             Text("Wiederverwendbare Teil-Flows. In jedem Script per \"+ Schritt\" einfuegbar.", style = MaterialTheme.typography.bodySmall)
             scripts.filter { it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
         }
+
+        ImageLibrary(scripts)
 
         if (log.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,11 +181,42 @@ fun HomeScreen(onEdit: (String) -> Unit, requestProjection: () -> Unit) {
 }
 
 @Composable
+private fun ImageLibrary(scripts: List<Script>) {
+    var open by remember { mutableStateOf(false) }
+    var ids by remember(open, scripts) { mutableStateOf(Store.listTemplates()) }
+    val used = remember(scripts) { scripts.flatMap { s -> s.allConds().flatMap { it.templateIds() } }.groupingBy { it }.eachCount() }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                (if (open) "▾ " else "▸ ") + "Bilder (${ids.size})",
+                Modifier.fillMaxWidth().clickable { open = !open },
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (open) {
+                if (ids.isEmpty()) Text("Noch keine Bilder.", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    ids.forEach { id ->
+                        val n = used[id] ?: 0
+                        Column(Modifier.padding(4.dp)) {
+                            Store.template(id)?.let { Image(it.asImageBitmap(), null, Modifier.size(72.dp)) }
+                            Text(if (n == 0) "unbenutzt" else "${n}x genutzt", style = MaterialTheme.typography.bodySmall)
+                            if (n == 0) TextButton(onClick = { Store.deleteTemplate(id); ids = Store.listTemplates() }) { Text("Loeschen") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ScriptCard(s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text((if (s.module) "🧩 " else "") + s.name + if (isCurrent) "  (aktiv im Flyover)" else "", style = MaterialTheme.typography.titleMedium)
             if (s.description.isNotEmpty()) Text(s.description, style = MaterialTheme.typography.bodySmall)
+            val runs = Store.runs(s.id)
+            if (runs > 0) Text("Laeufe: $runs, Gesamtzeit ${Store.runMs(s.id) / 60000} min", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
             Text(
                 "${s.steps.size} Schritte, ${s.watchers.size} Watcher" + if (s.targetPackage.isNotEmpty()) " - ${s.targetPackage}" else "",
                 style = MaterialTheme.typography.bodySmall

@@ -17,14 +17,21 @@ import androidx.compose.ui.unit.dp
 import dev.flowtap.data.Store
 import dev.flowtap.model.Cond
 import dev.flowtap.model.CondType
+import dev.flowtap.model.templateIds
+
+private fun toggleTemplate(c: Cond, id: String): Cond {
+    val all = c.templateIds().toMutableList()
+    if (id in all) all.remove(id) else all.add(id)
+    return c.copy(template = all.firstOrNull() ?: "", extra = all.drop(1))
+}
 
 @Composable
-fun CondEditor(c: Cond, onChange: (Cond) -> Unit, onlyImage: Boolean = false) {
+fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = CondType.values().toList()) {
     var appPick by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (!onlyImage) {
+        if (allowed.size > 1) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CondType.values().forEach { t -> Chip(t.label, c.type == t) { onChange(c.copy(type = t)) } }
+                allowed.forEach { t -> Chip(t.label, c.type == t) { onChange(c.copy(type = t)) } }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -37,14 +44,15 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, onlyImage: Boolean = false) {
                 if (ids.isEmpty()) {
                     Text("Noch keine Bilder. Im Flyover mit \"Bild\" aufnehmen.", style = MaterialTheme.typography.bodySmall)
                 }
+                Text("Mehrere Bilder antippen: gilt, wenn irgendeines davon gefunden wird.", style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     ids.forEach { id ->
                         val bmp = Store.template(id)
-                        val sel = id == c.template
+                        val sel = id in c.templateIds()
                         Box(
                             Modifier.padding(3.dp)
                                 .border(if (sel) 3.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else Color.Gray)
-                                .clickable { onChange(c.copy(template = id)) }
+                                .clickable { onChange(toggleTemplate(c, id)) }
                         ) {
                             if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(64.dp))
                         }
@@ -77,6 +85,14 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, onlyImage: Boolean = false) {
                     Text("Gross/Klein ignorieren")
                 }
                 RegionEditor(c.region) { onChange(c.copy(region = it)) }
+            }
+            CondType.NODE -> {
+                Text(
+                    "Fuer normale Apps (nicht Spiele): findet Buttons/Texte ueber die Bedienungshilfe. Am einfachsten im Flyover mit \"Element\" waehlen.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                TextF("Text / Beschreibung", c.text, { onChange(c.copy(text = it)) }, Modifier.fillMaxWidth())
+                TextF("View-ID (optional)", c.viewId, { onChange(c.copy(viewId = it)) }, Modifier.fillMaxWidth())
             }
             CondType.VAR -> {
                 TextF("Variablenname", c.varName, { onChange(c.copy(varName = it)) }, Modifier.fillMaxWidth())

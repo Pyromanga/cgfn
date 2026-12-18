@@ -22,7 +22,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.flowtap.model.Region
+import dev.flowtap.model.Step
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
+
+/** Zwischenablage fuer Schritte (auch ueber Scripts hinweg) */
+object StepClip {
+    val step = MutableStateFlow<Step?>(null)
+}
 
 /** Id des Scripts, das gerade im Editor offen ist (fuer "im Spiel neu waehlen" und Baustein-Liste) */
 val LocalScriptId = compositionLocalOf { "" }

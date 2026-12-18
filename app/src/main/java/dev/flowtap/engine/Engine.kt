@@ -7,6 +7,7 @@ import dev.flowtap.model.*
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlin.math.abs
 import kotlin.random.Random
 
 class StopRequested(msg: String) : RuntimeException(msg)
@@ -37,18 +38,26 @@ class Engine(
     private var curStep: Step? = null
     private val stack = ArrayList<String>()
 
+    // Haengt-Erkennung
+    private var lastSig: IntArray? = null
+    private var lastChangeAt = 0L
+    private var stuckPending = false
+    private var stuckCount = 0
+    private var inRecovery = false
+
     private var frame: Bitmap? = null
     private var frameAt = 0L
 
     private fun now() = SystemClock.uptimeMillis()
 
-    suspend fun run(script: Script) {
+    suspend fun run(script: Script, steps: List<Step> = script.steps) {
         root = script
         vars.clear(); lastFire.clear()
         startAt = now(); depth = 0; inWatcher = false; lastWatch = 0
+        lastSig = null; lastChangeAt = now(); stuckPending = false; stuckCount = 0; inRecovery = false
         stack.clear(); stack.add(script.name)
         try {
-            exec(script.steps)
+            exec(steps)
             log("Fertig.")
         } catch (e: StopRequested) {
             log("Beendet: ${e.message}")
@@ -73,13 +82,48 @@ class Engine(
         val n = dev.screenshot()
         frame = n
         frameAt = now()
+        if (n != null) trackChange(n)
         return n
     }
 
+    /** Merkt sich, wann sich der Bildschirm zuletzt veraendert hat (24x24-Abdruck) */
+    private fun trackChange(f: Bitmap) {
+        val sm = Bitmap.createScaledBitmap(f, 24, 24, false)
+        val px = IntArray(24 * 24)
+        sm.getPixels(px, 0, 24, 0, 0, 24, 24)
+        val prev = lastSig
+        var changed = prev == null
+        if (prev != null) {
+            var d = 0L
+            for (i in px.indices) {
+                val a = px[i]; val b = prev[i]
+                d += abs(((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) + abs(((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
+            }
+            changed = d / (px.size * 3) > 4
+        }
+        lastSig = px
+        if (changed) lastChangeAt = now()
+        else if (root.stuckSec > 0 && !stuckPending && now() - lastChangeAt > root.stuckSec * 1000L) stuckPending = true
+    }
+
+    // Variablen: Namen mit "$" sind global (bleiben gespeichert)
+    private fun getVar(n: String): Int = if (n.startsWith("$")) Store.global(n) else vars[n] ?: 0
+    private fun setVar(n: String, v: Int) { if (n.startsWith("$")) Store.setGlobal(n, v) else vars[n] = v }
+
     private fun invalidate() { frameAt = 0 }
 
-    private fun checkLimits() {
+    private suspend fun checkLimits() {
         if (root.maxRuntimeSec > 0 && now() - startAt > root.maxRuntimeSec * 1000L) throw StopRequested("Max-Laufzeit erreicht")
+        if (stuckPending && !inRecovery) {
+            stuckPending = false
+            lastChangeAt = now()
+            lastSig = null
+            val m = Store.get(root.stuckModule)
+            if (m == null || ++stuckCount > 5) throw StopRequested("Bildschirm haengt seit ${root.stuckSec}s")
+            log("Bildschirm haengt - starte Baustein ${m.name} ($stuckCount/5)")
+            inRecovery = true
+            try { exec(m.steps) } catch (e: ReturnSignal) { } finally { inRecovery = false }
+        }
     }
 
     private suspend fun pause(ms: Long) {
@@ -121,10 +165,21 @@ class Engine(
     private suspend fun eval(c: Cond): Hit {
         val h = when (c.type) {
             CondType.IMAGE -> {
-                val tpl = Store.template(c.template) ?: return Hit(false, info = "Template fehlt")
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
-                val m = Vision.find(f, tpl, c.region)
-                if (m == null) Hit(false, info = "-") else Hit(m.score >= c.threshold, m.cx, m.cy, "%.2f".format(m.score))
+                var best: Vision.Match? = null
+                var any = false
+                for (id in c.templateIds()) {
+                    val tpl = Store.template(id) ?: continue
+                    any = true
+                    val m = Vision.find(f, tpl, c.region)
+                    if (m != null && (best == null || m.score > best.score)) best = m
+                }
+                if (!any) return Hit(false, info = "Template fehlt")
+                if (best == null) Hit(false, info = "-") else Hit(best.score >= c.threshold, best.cx, best.cy, "%.2f".format(best.score))
+            }
+            CondType.NODE -> {
+                val n = dev.findNode(c.text, c.viewId)
+                if (n == null) Hit(false, info = "Element nicht da") else Hit(true, n.cx, n.cy, n.text.take(24))
             }
             CondType.PIXEL -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
@@ -141,7 +196,7 @@ class Engine(
                 Hit(ok, r.exactCenterX(), r.exactCenterY(), txt.replace("\n", " ").take(30))
             }
             CondType.VAR -> {
-                val a = vars[c.varName] ?: 0
+                val a = getVar(c.varName)
                 val ok = when (c.op) {
                     "==" -> a == c.value
                     "!=" -> a != c.value
@@ -312,16 +367,26 @@ class Engine(
                     if (s.stopOnTimeout) throw StopRequested("Sicherstellen fehlgeschlagen")
                 } else if (tries > 0) post(s)
             }
-            StepType.SET_VAR -> vars[s.name] = s.value
-            StepType.ADD_VAR -> vars[s.name] = (vars[s.name] ?: 0) + s.value
+            StepType.SET_VAR -> setVar(s.name, s.value)
+            StepType.ADD_VAR -> setVar(s.name, getVar(s.name) + s.value)
             StepType.OCR_TO_VAR -> {
                 invalidate()
                 val f = frame()
                 if (f != null) {
                     val txt = runCatching { Ocr.read(Vision.crop(f, s.cond.region)) }.getOrDefault("")
                     val n = txt.filter { it.isDigit() }.toIntOrNull()
-                    if (n != null) { vars[s.name] = n; log("${s.name} = $n") } else log("Keine Zahl erkannt (\"${txt.take(20)}\")")
+                    if (n != null) { setVar(s.name, n); log("${s.name} = $n") } else log("Keine Zahl erkannt (\"${txt.take(20)}\")")
                 }
+            }
+            StepType.TYPE_TEXT -> {
+                if (!dev.typeText(s.text)) log("Kein fokussiertes Eingabefeld gefunden")
+                post(s)
+            }
+            StepType.PINCH -> {
+                dev.pinch(jit(s.x * w, w), jit(s.y * h, h), s.x2 * w, s.y2 * h, rj(s.holdMs, root.timingJitterPct))
+                invalidate()
+                log("Zoomen")
+                post(s)
             }
             StepType.BACK -> { dev.back(); post(s) }
             StepType.HOME -> { dev.home(); post(s) }
@@ -329,7 +394,7 @@ class Engine(
                 if (!dev.launch(s.text)) log("App nicht gefunden: ${s.text}")
                 post(s)
             }
-            StepType.LOG -> log(Regex("\\{(\\w+)\\}").replace(s.text) { vars[it.groupValues[1]]?.toString() ?: it.value })
+            StepType.LOG -> log(Regex("\\{(\\$?\\w+)\\}").replace(s.text) { getVar(it.groupValues[1]).toString() })
             StepType.STOP -> throw StopRequested("Stop-Schritt")
         }
     }
