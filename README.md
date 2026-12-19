@@ -178,3 +178,12 @@ app/src/main/java/dev/flowtap/
 - Kein Speicher-Lesen/-Schreiben wie Game Guardian (geht nur mit Root) – FlowTap sieht nur, was auf dem Bildschirm ist.
 - Anti-Cheat/AGB: Manche Spiele erkennen aktive Bedienungshilfen oder Auto-Clicker. Nutzung auf eigene Verantwortung, am besten erst an einem Nebenaccount testen.
 - Play-Store-Richtlinien für Bedienungshilfen sind streng – für privaten Gebrauch/Sideloading egal.
+
+## 4d. Neu in 0.3.1 bis 0.4
+
+- **Flows loeschen** (Menue ⋯ auf der Karte, im Editor 🗑, im Flyover-Editor), Flyover-Groesse begrenzt (0.8 bis 1.6) und scrollbar.
+- **📲 App-Start**, **−⌛ / +⌛** fuer Zeitlimits, **✂ Bilder zuschneiden** (Bibliothek > Bilder), Vorlage "App starten + Login".
+- **Neues Design** mit unterer Navigation: Start, Flows, Bibliothek, Hilfe. Schritte haben Farben und Symbole nach Kategorie.
+- **Hilfe-Tab**: jeder Flyover-Knopf, jeder Schritt und jede Bedingung mit Beispiel, durchsuchbar. Einfuehrung beim ersten Start.
+- **📸 Analyse** (Flyover): Screenshot + Bedienelemente + Texte. In Bibliothek > Analysen ordnest du Rahmen ein (klickbar, Anzeige, Bild, Eingabefeld), zeichnest fehlende nach und baust daraus per Knopf einen Flow.
+- **KI-Export**: Teilen von markiertem Screenshot, Original und fertigem Auftrag; oder ZIP. Antwort der KI mit Flow-JSON wieder einfuegen (Flows > "KI-Antwort einfuegen").
