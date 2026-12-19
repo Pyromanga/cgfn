@@ -56,11 +56,6 @@ fun RepickRow(scriptId: String, targetId: String, label: String, opts: List<Pair
 }
 
 @Composable
-fun FlowTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8AB4F8), secondary = Color(0xFF81C995)), content = content)
-}
-
-@Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(50),

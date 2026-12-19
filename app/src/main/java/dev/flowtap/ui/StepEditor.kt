@@ -259,27 +259,36 @@ private fun Nested(label: String, content: @Composable () -> Unit) {
 @Composable
 fun StepCard(s: Step, idx: Int, n: Int, onChange: (Step) -> Unit, onMove: (Int) -> Unit, onDelete: () -> Unit, onCopy: () -> Unit) {
     var edit by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val cur by Runner.currentStepId.collectAsState()
     val active = cur == s.id
-    Card(
+    val cat = StepMeta.cat(s.type)
+    Surface(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        shape = MaterialTheme.shapes.medium,
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
     ) {
-        Column(Modifier.padding(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(s.enabled, { onChange(s.copy(enabled = it)) })
+        Column(Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlyphBadge(StepMeta.glyph(s.type), if (s.enabled) cat.color else MaterialTheme.colorScheme.outline)
                 Column(Modifier.weight(1f).clickable { edit = true }) {
-                    Text(s.type.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text(s.type.label, style = MaterialTheme.typography.labelMedium, color = if (s.enabled) cat.color else MaterialTheme.colorScheme.outline)
                     Text(s.describe(), style = MaterialTheme.typography.bodyMedium)
+                    if (s.note.isNotEmpty()) Text(s.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                 }
-                Mini("↑", idx > 0) { onMove(-1) }
-                Mini("↓", idx < n - 1) { onMove(1) }
-                Mini("⎘") { StepClip.step.value = s }
-                Mini("⧉") { onCopy() }
-                Mini("✕") { onDelete() }
+                Switch(s.enabled, { onChange(s.copy(enabled = it)) })
+                Box {
+                    TextButton(onClick = { menu = true }) { Text("⋯", style = MaterialTheme.typography.titleLarge) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Bearbeiten") }, onClick = { menu = false; edit = true })
+                        if (idx > 0) DropdownMenuItem(text = { Text("Nach oben") }, onClick = { menu = false; onMove(-1) })
+                        if (idx < n - 1) DropdownMenuItem(text = { Text("Nach unten") }, onClick = { menu = false; onMove(1) })
+                        DropdownMenuItem(text = { Text("In Zwischenablage") }, onClick = { menu = false; StepClip.step.value = s })
+                        DropdownMenuItem(text = { Text("Duplizieren") }, onClick = { menu = false; onCopy() })
+                        DropdownMenuItem(text = { Text("Loeschen") }, onClick = { menu = false; onDelete() })
+                    }
+                }
             }
             when (s.type) {
                 StepType.IF -> {

@@ -45,6 +45,9 @@ object Store {
     private val _uiScale = MutableStateFlow(1.3f)
     val uiScale: StateFlow<Float> = _uiScale
 
+    fun onboarded(): Boolean = prefs.getBoolean("onboarded", false)
+    fun setOnboarded(v: Boolean) { prefs.edit().putBoolean("onboarded", v).apply() }
+
     fun setSpeak(v: Boolean) { _speak.value = v; prefs.edit().putBoolean("speak", v).apply() }
     fun setVolumeStart(v: Boolean) { _volumeStart.value = v; prefs.edit().putBoolean("volstart", v).apply() }
     fun setUiScale(v: Float) { val c = v.coerceIn(0.8f, 1.6f); _uiScale.value = c; prefs.edit().putFloat("uiscale", c).apply() }
