@@ -81,6 +81,19 @@ fun FlowsTab(onEdit: (String) -> Unit, onPasteAi: () -> Unit) {
             onEdit(flow.id)
         }) { Text("Vorlage: App starten + Login anlegen") }
 
+        var tplOpen by remember { mutableStateOf(false) }
+        TextButton(onClick = { tplOpen = !tplOpen }) { Text(if (tplOpen) "Spiele-Vorlagen ausblenden" else "Spiele-Vorlagen anzeigen") }
+        if (tplOpen) dev.flowtap.data.Templates.all.forEach { t ->
+            Panel {
+                Text(t.title, style = MaterialTheme.typography.titleMedium)
+                Text(t.info, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SoftButton("Vorlage anlegen") {
+                    val s = dev.flowtap.data.Templates.create(t)
+                    if (s != null) onEdit(s.id) else Toast.makeText(ctx, "Vorlage konnte nicht angelegt werden", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         scripts.filter { !it.module }.forEach { s -> ScriptCard(ctx, s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
         if (scripts.any { it.module }) {
             SectionTitle("🧩 Bausteine")

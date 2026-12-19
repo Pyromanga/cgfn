@@ -191,3 +191,7 @@ app/src/main/java/dev/flowtap/
 ## 4e. Selbstheilung (0.5)
 
 Findet ein Flow ein Bild nicht, probiert FlowTap: ganzer Bildschirm, andere Groesse, Kanten (Farbwechsel). Treffer werden auf Eindeutigkeit und Inhalt geprueft; bei Erfolg wird das neue Aussehen als Variante gespeichert. Test: `tools/heal_lab` (CI-Job `heal-lab`) und in der App Start > "Selbsttest Bilderkennung". Details: `examples/heal/README.md`.
+
+## 4f. Spiele-Vorlagen (0.5.5)
+
+Flows > "Spiele-Vorlagen anzeigen". Aktuell: **Metius2: Login** (Anmelden, Benachrichtigungs-Dialog abbrechen, AFK-Fenster mit Ja bestaetigen). Quellen in `examples/games/`. Eigene Vorlagen kommen aus Analysen: Analyse > KI > JSON > "KI-Antwort einfuegen".
