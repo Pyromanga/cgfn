@@ -117,6 +117,24 @@ fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
 
         SelfTestPanel()
 
+        Panel {
+            Text("Fehler melden", style = MaterialTheme.typography.titleMedium)
+            Text("Kopiert Version, Handy, Einstellungen und das Protokoll. Fuege es in den Chat ein, dann sehe ich, was passiert ist.", style = MaterialTheme.typography.bodyMedium)
+            SoftButton("Diagnose kopieren") {
+                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val ver = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
+                val txt = buildString {
+                    appendLine("FlowTap $ver, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+                    appendLine("Bedienungshilfe: ${if (accOn) "an" else "aus"}, Erfassung: ${if (useProj) "MediaProjection ($projOn)" else "Screenshot"}, Flyover-Groesse: $scale")
+                    appendLine("Flows: ${Store.scripts.value.size}, Bilder: ${Store.listTemplates().size}, Analysen: ${Store.analyses.value.size}")
+                    appendLine("--- Protokoll ---")
+                    appendLine(log.takeLast(40).joinToString("\n"))
+                }
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("FlowTap Diagnose", txt))
+                Toast.makeText(ctx, "Diagnose kopiert", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         Panel(onClick = openHelp) {
             Text("Neu hier?", style = MaterialTheme.typography.titleMedium)
             Text("Im Tab Hilfe wird jeder Knopf erklaert, mit Beispielen zum Nachbauen.", style = MaterialTheme.typography.bodyMedium)
