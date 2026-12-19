@@ -15,6 +15,7 @@ object AnalysisFlow {
     fun build(a: Analysis, shot: Bitmap?): Pair<Script, Analysis> {
         val steps = ArrayList<Step>()
         val updated = ArrayList<Element>()
+        val watchers = ArrayList<Watcher>()
         a.elements.forEach { e ->
             var el = e
             fun tpl(): String {
@@ -27,14 +28,25 @@ object AnalysisFlow {
             val name = el.label.ifBlank { el.id }
             when (el.kind) {
                 ElKind.CLICK -> {
-                    val useNode = el.source == "ui" && (el.viewId.isNotBlank() || el.label.isNotBlank())
-                    val cond = if (useNode) Cond(type = CondType.NODE, text = el.label, viewId = el.viewId)
-                    else {
-                        val t = tpl()
-                        if (t.isEmpty()) Cond(type = CondType.TEXT, text = el.ocr.ifBlank { el.label }, region = el.region.padded(0.12f))
-                        else Cond(type = CondType.IMAGE, template = t, region = el.region.padded(0.12f))
+                    val text = el.ocr.ifBlank { el.label }
+                    val useNode = el.source == "ui" && (el.viewId.isNotBlank() || el.label.isNotBlank()) && el.by == "auto"
+                    val useText = !useNode && text.isNotBlank() && (el.by == "text" || (el.by == "auto" && text.length >= 4))
+                    val cond = when {
+                        useNode -> Cond(type = CondType.NODE, text = el.label, viewId = el.viewId)
+                        useText -> Cond(type = CondType.TEXT, text = text.take(30), region = el.region.padded(0.02f))
+                        else -> {
+                            val t = tpl()
+                            if (t.isEmpty()) Cond(type = CondType.TEXT, text = text, region = el.region.padded(0.02f))
+                            else Cond(type = CondType.IMAGE, template = t, region = el.region.padded(0.12f))
+                        }
                     }
-                    steps += Step(type = StepType.TAP_IMAGE, cond = cond, timeoutMs = 5000, ms = 600, note = name)
+                    val soft = el.optional || el.watch
+                    val tap = Step(type = StepType.TAP_IMAGE, cond = cond, timeoutMs = if (soft) 3000 else 5000, ms = 600, note = name)
+                    when {
+                        el.watch -> watchers += Watcher(name = "Abfangen: $name", cond = cond, steps = listOf(tap), cooldownMs = 4000)
+                        el.optional -> steps += Step(type = StepType.IF, cond = cond, body = listOf(tap), note = "Falls sichtbar: $name")
+                        else -> steps += tap
+                    }
                 }
                 ElKind.IMAGE -> {
                     val t = tpl()
@@ -57,7 +69,7 @@ object AnalysisFlow {
             updated += el
         }
         val script = Script(
-            name = "Aus " + a.name, targetPackage = a.pkg, steps = steps,
+            name = "Aus " + a.name, targetPackage = a.pkg, steps = steps, watchers = watchers,
             description = "Erzeugt aus einer Bildschirm-Analyse. Pruefe die Schritte und passe Zeiten an."
         )
         return script to a.copy(elements = updated)

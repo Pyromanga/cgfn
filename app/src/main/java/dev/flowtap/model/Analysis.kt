@@ -23,6 +23,12 @@ data class Element(
     /** Per Texterkennung gelesener Text */
     val ocr: String = "",
     val viewId: String = "",
+    /** Nur tippen, falls sichtbar (Wenn-Schritt statt blindem Tippen) */
+    val optional: Boolean = false,
+    /** Immer im Hintergrund abfangen (Watcher), z.B. Pop-ups */
+    val watch: Boolean = false,
+    /** Erkennung: auto, text oder image */
+    val by: String = "auto",
     /** Bild-Id, sobald daraus ein Flow gebaut wurde */
     val template: String = "",
     /** "ui" = Bedienungshilfe, "ocr" = Texterkennung, "manual" = von Hand gezeichnet */

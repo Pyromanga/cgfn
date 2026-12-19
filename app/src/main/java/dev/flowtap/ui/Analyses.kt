@@ -202,6 +202,13 @@ fun AnalysisScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     }
                     TextF("Name (z.B. Anmelden-Knopf)", el.label, { updEl(el.copy(label = it)) }, Modifier.fillMaxWidth())
                     TextF("Notiz fuer die KI (optional)", el.note, { updEl(el.copy(note = it)) }, Modifier.fillMaxWidth())
+                    if (el.kind == ElKind.CLICK) {
+                        SwitchRow("Nur tippen, falls sichtbar", el.optional) { updEl(el.copy(optional = it, watch = if (it) false else el.watch)) }
+                        SwitchRow("Immer abfangen (Pop-up, im Hintergrund)", el.watch) { updEl(el.copy(watch = it, optional = if (it) false else el.optional)) }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("auto" to "Erkennung: Auto", "text" to "per Text", "image" to "per Bild").forEach { (k, l) -> Chip(l, el.by == k) { updEl(el.copy(by = k)) } }
+                        }
+                    }
                     if (el.ocr.isNotBlank()) Text("Gelesener Text: " + el.ocr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { upd(a.copy(elements = a.elements.filter { it.id != el.id })); sel = null }) { Text("Rahmen entfernen") }
