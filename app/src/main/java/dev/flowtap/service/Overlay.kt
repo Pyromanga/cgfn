@@ -174,7 +174,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
-            addView(row(btn("📲 App-Start") { addLaunch() }))
+            addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }))
             addView(logView)
         }
 
@@ -653,6 +653,23 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     /** Fuegt "App starten" fuer die gerade geoeffnete App ein (danach 4 s warten) */
+    /** Screenshot + Bedienelemente + Texte -> Analyse in der Bibliothek */
+    private fun analyze() {
+        scope.launch {
+            RunLog.add("Analyse: Menue blendet sich kurz aus ...")
+            container.visibility = View.GONE
+            delay(450)
+            val shot = svc.screenshot()
+            val tree = svc.dumpTree()
+            val pkg = svc.currentPkg
+            container.visibility = View.VISIBLE
+            if (shot == null) { RunLog.add("Analyse fehlgeschlagen: kein Screenshot (App sperrt Screenshots?)"); return@launch }
+            val a = withContext(Dispatchers.Default) { dev.flowtap.engine.Analyzer.run(shot, tree, pkg) }
+            Store.saveAnalysis(a, shot)
+            RunLog.add("Analyse gespeichert: ${a.elements.size} Elemente. Oeffne FlowTap > Bibliothek > Analysen.")
+        }
+    }
+
     private fun addLaunch() {
         val p = svc.currentPkg
         if (p.isEmpty()) { RunLog.add("Keine App erkannt - oeffne erst die App"); return }

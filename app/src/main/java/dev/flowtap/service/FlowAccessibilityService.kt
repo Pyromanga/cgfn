@@ -201,6 +201,34 @@ class FlowAccessibilityService : AccessibilityService(), Device {
         return NodeHit(r.exactCenterX(), r.exactCenterY(), (n.text ?: n.contentDescription)?.toString().orEmpty(), n.viewIdResourceName.orEmpty())
     }
 
+    /** Alle sichtbaren Elemente des aktuellen Fensters als flache Liste (relative Koordinaten) */
+    fun dumpTree(): List<dev.flowtap.model.TreeNode> {
+        val root = rootInActiveWindow ?: return emptyList()
+        val w = width.toFloat(); val h = height.toFloat()
+        val out = ArrayList<dev.flowtap.model.TreeNode>()
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 40 || out.size > 400) return
+            if (n.isVisibleToUser) {
+                val r = Rect()
+                n.getBoundsInScreen(r)
+                val t = n.text?.toString().orEmpty()
+                val d = n.contentDescription?.toString().orEmpty()
+                val id = n.viewIdResourceName.orEmpty()
+                if ((t.isNotBlank() || d.isNotBlank() || id.isNotBlank() || n.isClickable) && r.width() > 8 && r.height() > 8) {
+                    out += dev.flowtap.model.TreeNode(
+                        text = t, desc = d, viewId = id, cls = n.className?.toString()?.substringAfterLast('.').orEmpty(),
+                        clickable = n.isClickable,
+                        x = (r.left / w).coerceIn(0f, 1f), y = (r.top / h).coerceIn(0f, 1f),
+                        w = (r.width() / w).coerceIn(0f, 1f), h = (r.height() / h).coerceIn(0f, 1f)
+                    )
+                }
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        return out
+    }
+
     override fun nodeAt(x: Float, y: Float): NodeHit? {
         val root = rootInActiveWindow ?: return null
         var best: NodeHit? = null

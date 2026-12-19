@@ -23,6 +23,7 @@ object Store {
     private lateinit var app: Context
     private lateinit var scriptDir: File
     private lateinit var tplDir: File
+    private lateinit var anaDir: File
     private val tplCache = HashMap<String, Bitmap>()
 
     private val _scripts = MutableStateFlow<List<Script>>(emptyList())
@@ -73,6 +74,7 @@ object Store {
         app = ctx.applicationContext
         scriptDir = File(app.filesDir, "scripts").also { it.mkdirs() }
         tplDir = File(app.filesDir, "templates").also { it.mkdirs() }
+        anaDir = File(app.filesDir, "analyses").also { it.mkdirs() }
         _currentId.value = prefs.getString("current", "") ?: ""
         _projection.value = prefs.getBoolean("projection", android.os.Build.VERSION.SDK_INT < 30)
         _speak.value = prefs.getBoolean("speak", false)
@@ -81,6 +83,38 @@ object Store {
         runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
             .getOrNull()?.let { globals = HashMap(it) }
         reload()
+        reloadAnalyses()
+    }
+
+    // ---------- Analysen (Screenshot + markierte Elemente) ----------
+
+    private val _analyses = MutableStateFlow<List<Analysis>>(emptyList())
+    val analyses: StateFlow<List<Analysis>> = _analyses
+
+    private fun reloadAnalyses() {
+        _analyses.value = anaDir.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull {
+            runCatching { json.decodeFromString<Analysis>(File(it, "analysis.json").readText()) }.getOrNull()
+        }.sortedByDescending { it.created }
+    }
+
+    fun analysis(id: String): Analysis? = _analyses.value.firstOrNull { it.id == id }
+
+    fun saveAnalysis(a: Analysis, shot: Bitmap? = null) {
+        val d = File(anaDir, a.id).also { it.mkdirs() }
+        File(d, "analysis.json").writeText(json.encodeToString(a))
+        if (shot != null) File(d, "screen.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        _analyses.update { l -> (l.filter { it.id != a.id } + a).sortedByDescending { it.created } }
+    }
+
+    fun loadScreenshot(id: String): Bitmap? {
+        val f = File(File(anaDir, id), "screen.png")
+        if (!f.exists()) return null
+        return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+    }
+
+    fun deleteAnalysis(id: String) {
+        File(anaDir, id).deleteRecursively()
+        _analyses.update { l -> l.filter { it.id != id } }
     }
 
     private fun reload() {

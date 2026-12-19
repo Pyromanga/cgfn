@@ -83,4 +83,7 @@ object Ocr {
     private val rec by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     suspend fun read(bmp: Bitmap): String = rec.process(InputImage.fromBitmap(bmp, 0)).await().text
+
+    /** Mit Zeilen und Positionen (fuer die Screenshot-Analyse) */
+    suspend fun recognize(bmp: Bitmap): com.google.mlkit.vision.text.Text = rec.process(InputImage.fromBitmap(bmp, 0)).await()
 }
