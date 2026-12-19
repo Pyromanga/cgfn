@@ -86,6 +86,26 @@ object Store {
         reloadAnalyses()
     }
 
+    // ---------- Letzter gesehener Bildschirm (Referenz fuer die Bereichs-Vorschau) ----------
+
+    @Volatile private var lastFrameAt = 0L
+
+    fun saveLastFrame(b: Bitmap, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastFrameAt < 20000) return
+        lastFrameAt = now
+        runCatching {
+            val sc = 720f / b.width
+            val small = if (sc < 1f) Bitmap.createScaledBitmap(b, 720, (b.height * sc).toInt(), true) else b
+            File(app.filesDir, "lastframe.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        }
+    }
+
+    fun loadLastFrame(): Bitmap? {
+        val f = File(app.filesDir, "lastframe.jpg")
+        return if (f.exists()) BitmapFactory.decodeFile(f.path) else null
+    }
+
     // ---------- Analysen (Screenshot + markierte Elemente) ----------
 
     private val _analyses = MutableStateFlow<List<Analysis>>(emptyList())

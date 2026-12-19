@@ -29,7 +29,7 @@ object HelpData {
             HelpEntry("Rec", "Nimmt deine Tipps und Wischer als Schritte auf. Die Pausen dazwischen werden als Wartezeit uebernommen."),
             HelpEntry("Scan", "Zeigt farbig, was FlowTap im Bild sieht: UI-Elemente, Text und gefundene Bilder. Hilft bei der Frage \"warum findet er das nicht?\"."),
             HelpEntry("＋Tap", "Du waehlst einen Punkt auf dem Bildschirm, FlowTap fuegt einen festen Tipp hinzu. Der Punkt ist relativ gespeichert und passt auch auf anderen Bildschirmgroessen.", "Immer dieselbe Schaltflaeche, z.B. \"Sammeln\"."),
-            HelpEntry("🖼Bild", "Du ziehst einen Rahmen um eine Schaltflaeche. FlowTap speichert das Bild und fuegt \"Finden & tippen\" hinzu: Es sucht das Bild und tippt darauf, auch wenn es woanders sitzt.", "Rahmen um den Login-Button > er wird gefunden und getippt."),
+            HelpEntry("🖼Bild", "Du ziehst einen Rahmen um eine Schaltflaeche. Der Rahmen bleibt stehen: innen ziehen verschiebt ihn, die gruenen Ecken ziehen aendert die Groesse. Mit \"Uebernehmen\" bestaetigst du. FlowTap speichert das Bild und fuegt \"Finden & tippen\" hinzu: Es sucht das Bild und tippt darauf, auch wenn es woanders sitzt.", "Rahmen um den Login-Button > er wird gefunden und getippt."),
             HelpEntry("⏳Warte", "Fuegt \"Warten bis ...\" hinzu: Der Flow pausiert, bis ein Bild erscheint (oder Text, Pixel, Variable). Mit Zeitlimit.", "Warte, bis der Ladebildschirm weg ist und \"Spielen\" erscheint."),
             HelpEntry("🔤Text", "Sucht Text auf dem Bildschirm per Texterkennung (OCR) und tippt darauf oder wartet darauf.", "Tippe auf das Wort \"Weiter\", egal wo es steht."),
             HelpEntry("🎨Pixel", "Du tippst einen Punkt, FlowTap merkt sich dessen Farbe. Sehr schnell. Gut fuer Zustaende wie \"Leiste ist rot\" oder \"Knopf ist aktiv\".", "Wenn die Lebensleiste rot wird, heilen."),
@@ -73,6 +73,7 @@ object HelpData {
             HelpEntry("Element", "UI-Element aus der Android-Struktur, per Text, Beschreibung oder View-Id. Funktioniert in normalen Apps, nicht in Spielen."),
             HelpEntry("Variable", "Vergleicht eine Variable mit einer Zahl (=, <, >)."),
             HelpEntry("App", "Prueft, welche App gerade vorne ist."),
+            HelpEntry("Suchbereich sehen und verstellen", "Im Schritt-Editor zeigt der Bereich einen Bildschirm-Ausschnitt (der zuletzt gesehene Bildschirm aus Flyover oder Lauf) mit dem Bereich darauf. Rahmen innen ziehen = verschieben, Ecken ziehen = Groesse, ausserhalb ziehen = neuer Rahmen. Die Prozentfelder darunter folgen mit. Beim \"Neu waehlen\" im Spiel steht der bisherige Bereich schon als Rahmen da.", "Ein Bereich ist zu gross und findet den falschen Button: Rahmen enger ziehen."),
             HelpEntry("Negieren", "Dreht jede Bedingung um: \"Bild ist NICHT da\".")
         )),
         HelpSection("Fortgeschritten", "Wenn Flows laenger laufen sollen.", listOf(

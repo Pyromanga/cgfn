@@ -110,17 +110,26 @@ fun AnalysisScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
             ElKind.values().filter { it != ElKind.SUGGEST }.forEach { k -> Pill(k.glyph + " " + k.label, k.color()) }
         }
         Text(
-            if (draw) "Ziehe einen Rahmen ueber ein Ding, das noch nicht markiert ist." else "Tippe ein Kaestchen an, um es einzuordnen.",
+            if (draw) "Ziehe einen Rahmen ueber ein Ding, das noch nicht markiert ist." else "Tippe ein Kaestchen an. Dann: innen ziehen = verschieben, weisse Ecken ziehen = Groesse aendern.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
 
         val ratio = shot.width.toFloat() / shot.height
         Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
             Image(shot.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
+            var live by remember { mutableStateOf<Pair<String, Region>?>(null) }
+            val selEl = a.elements.firstOrNull { it.id == sel }
             var dragA by remember { mutableStateOf<Offset?>(null) }
             var dragB by remember { mutableStateOf<Offset?>(null) }
             Canvas(
                 Modifier.matchParentSize()
+                    .then(
+                        if (selEl != null && !draw) Modifier.regionDrag(
+                            live?.takeIf { it.first == selEl.id }?.second ?: selEl.region, false,
+                            { live = selEl.id to it },
+                            { live?.let { (i, r) -> Store.analysis(id)?.let { cur -> Store.saveAnalysis(cur.copy(elements = cur.elements.map { e -> if (e.id == i) e.copy(region = r, template = "") else e })) } }; live = null }
+                        ) else Modifier
+                    )
                     .pointerInput(a.elements, draw) {
                         if (!draw) detectTapGestures { p ->
                             val rx = p.x / size.width; val ry = p.y / size.height
@@ -159,7 +168,8 @@ fun AnalysisScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                 val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = size.width / 26f; isFakeBoldText = true; color = android.graphics.Color.BLACK
                 }
-                a.elements.forEach { e ->
+                a.elements.forEach { e0 ->
+                    val e = live?.takeIf { it.first == e0.id }?.let { e0.copy(region = it.second) } ?: e0
                     val col = e.kind.color()
                     val selected = e.id == sel
                     val tl = Offset(e.region.x * size.width, e.region.y * size.height)
@@ -169,6 +179,13 @@ fun AnalysisScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
                     val tw = paint.measureText(e.id) + 10f
                     drawRect(col, Offset(tl.x, (tl.y - paint.textSize).coerceAtLeast(0f)), Size(tw, paint.textSize * 1.1f))
                     drawContext.canvas.nativeCanvas.drawText(e.id, tl.x + 5f, (tl.y - paint.textSize).coerceAtLeast(0f) + paint.textSize * 0.9f, paint)
+                    if (selected && !draw) {
+                        val hs = 26f
+                        listOf(tl, Offset(tl.x + sz.width, tl.y), Offset(tl.x, tl.y + sz.height), Offset(tl.x + sz.width, tl.y + sz.height)).forEach {
+                            drawRect(Color.White, Offset(it.x - hs / 2, it.y - hs / 2), Size(hs, hs))
+                            drawRect(col, Offset(it.x - hs / 2, it.y - hs / 2), Size(hs, hs), style = Stroke(3f))
+                        }
+                    }
                 }
                 val p = dragA; val q = dragB
                 if (p != null && q != null) drawRect(Color.White, Offset(minOf(p.x, q.x), minOf(p.y, q.y)), Size(kotlin.math.abs(q.x - p.x), kotlin.math.abs(q.y - p.y)), style = Stroke(4f))

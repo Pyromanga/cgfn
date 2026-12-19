@@ -82,7 +82,7 @@ class Engine(
         val n = dev.screenshot()
         frame = n
         frameAt = now()
-        if (n != null) trackChange(n)
+        if (n != null) { trackChange(n); Store.saveLastFrame(n) }
         return n
     }
 

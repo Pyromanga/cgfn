@@ -114,6 +114,16 @@ fun RegionEditor(r: Region, onChange: (Region) -> Unit) {
             Text("Suchbereich", style = MaterialTheme.typography.labelLarge)
             Chip("Ganzer Bildschirm", r.isFull) { gen++; onChange(Region.FULL) }
         }
+        val frame = remember { dev.flowtap.data.Store.loadLastFrame() }
+        if (frame != null) {
+            var live by remember { mutableStateOf<Region?>(null) }
+            RegionPreview(frame, live ?: r, { live = it }, { live?.let { onChange(it) }; live = null; gen++ })
+        } else {
+            Text(
+                "Tipp: Mach im Flyover einmal \"Bild\", \"Text\" oder \"Analyse\". Dann siehst du hier deinen Bildschirm und den Bereich darauf.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
+            )
+        }
         key(gen) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PctField("X %", r.x, { onChange(r.copy(x = it)) }, Modifier.weight(1f))

@@ -394,6 +394,14 @@ class Overlay(private val svc: FlowAccessibilityService) {
         RunLog.add("Uebernommen: ${r.label}")
     }
 
+    /** Aktueller Suchbereich des Ziel-Schritts, damit man beim Neu-Waehlen sieht, wo er jetzt liegt */
+    private fun currentRegion(r: PendingReq): FloatArray? {
+        val s = Store.get(r.scriptId) ?: return null
+        val inSteps = s.allSteps().firstOrNull { it.id == r.targetId }?.cond?.region
+        val reg = inSteps ?: s.watchers.firstOrNull { it.id == r.targetId }?.cond?.region ?: return null
+        return if (reg.isFull) null else floatArrayOf(reg.x, reg.y, reg.w, reg.h)
+    }
+
     private fun doPending() {
         val r = Pending.req.value ?: return
         when (r.kind) {
@@ -403,7 +411,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             PendingKind.SWIPE -> pick(PickMode.SWIPE, "Neue Wisch-Linie ziehen") { _, p ->
                 applyStep(r) { it.copy(x = p[0], y = p[1], x2 = p[2], y2 = p[3]) }
             }
-            PendingKind.AREA -> pick(PickMode.REGION, "Neuen Suchbereich ziehen") { _, p ->
+            PendingKind.AREA -> pick(PickMode.REGION, "Suchbereich: Rahmen verschieben, Ecken ziehen, dann Uebernehmen", currentRegion(r)) { _, p ->
                 applyCond(r) { it.copy(region = Region(p[0], p[1], p[2], p[3])) }
             }
             PendingKind.PIXEL -> pick(PickMode.POINT, "Punkt fuer die Farbpruefung waehlen") { bmp, p ->
@@ -664,6 +672,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             val pkg = svc.currentPkg
             container.visibility = View.VISIBLE
             if (shot == null) { RunLog.add("Analyse fehlgeschlagen: kein Screenshot (App sperrt Screenshots?)"); return@launch }
+            Store.saveLastFrame(shot, force = true)
             val a = withContext(Dispatchers.Default) { dev.flowtap.engine.Analyzer.run(shot, tree, pkg) }
             Store.saveAnalysis(a, shot)
             RunLog.add("Analyse gespeichert: ${a.elements.size} Elemente. Oeffne FlowTap > Bibliothek > Analysen.")
@@ -706,7 +715,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     /** Rahmen um Bild ziehen -> Template + automatisch eingegrenzter Suchbereich (ROI) */
-    private fun addImage(waitOnly: Boolean) = pick(PickMode.REGION, "Rahmen um das Icon/Bild ziehen") { bmp, r ->
+    private fun addImage(waitOnly: Boolean) = pick(PickMode.REGION, "Rahmen um das Icon/Bild ziehen, bei Bedarf verschieben oder Ecken ziehen, dann Uebernehmen") { bmp, r ->
         scope.launch {
             val crop = Vision.cropRel(bmp, r[0], r[1], r[2], r[3])
             val id = Store.saveTemplate(crop)
@@ -766,7 +775,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
 
-    private fun pick(mode: PickMode, hint: String, done: (Bitmap, FloatArray) -> Unit) {
+    private fun pick(mode: PickMode, hint: String, initial: FloatArray? = null, done: (Bitmap, FloatArray) -> Unit) {
         container.visibility = View.INVISIBLE
         scope.launch {
             delay(300)
@@ -776,15 +785,21 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 RunLog.add("Screenshot fehlgeschlagen - ist die Erfassung aktiv?")
                 return@launch
             }
+            Store.saveLastFrame(bmp, force = true)
             val fl = FrameLayout(svc)
             fun close() { runCatching { wm.removeView(fl) }; container.visibility = View.VISIBLE }
-            val pv = PickerView(svc, bmp, mode) { r -> close(); if (r != null) done(bmp, r) }
+            val pv = PickerView(svc, bmp, mode, initial) { r -> close(); if (r != null) done(bmp, r) }
             fl.addView(pv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             fl.addView(TextView(svc).apply {
                 text = hint; setTextColor(Color.WHITE); textSize = 13f
                 setPadding(dp(10), dp(6), dp(10), dp(6)); background = round(0xCC000000.toInt(), dp(8))
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(40) })
-            fl.addView(btn("✕ Abbrechen") { close() }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
+            val bar = LinearLayout(svc).apply {
+                orientation = LinearLayout.HORIZONTAL
+                if (mode == PickMode.REGION) addView(btn("✓ Uebernehmen") { if (pv.current() != null) pv.confirm() else RunLog.add("Erst einen Rahmen ziehen") })
+                addView(btn("✕ Abbrechen") { close() })
+            }
+            fl.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
             wm.addView(fl, fullParams())
         }
     }
@@ -853,39 +868,70 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 }
 
-/** Vollbild-Auswahlflaeche ueber einem eingefrorenen Screenshot. Eine Geste = fertig. */
+/**
+ * Vollbild-Auswahlflaeche ueber einem eingefrorenen Screenshot.
+ * POINT/SWIPE: eine Geste = fertig. REGION: Rahmen ziehen, dann verschieben (innen ziehen) und Ecken ziehen, mit "Uebernehmen" bestaetigen.
+ */
 class PickerView(
     ctx: Context,
     private val bmp: Bitmap,
     private val mode: PickMode,
+    initial: FloatArray?,
     private val onDone: (FloatArray?) -> Unit,
 ) : View(ctx) {
     private var x0 = 0f; private var y0 = 0f; private var x1 = 0f; private var y1 = 0f
     private var dragging = false
+    // REGION: aktueller Rahmen in Pixeln (null = noch keiner)
+    private var rl = 0f; private var rt = 0f; private var rr = 0f; private var rb = 0f
+    private var hasRect = false
+    private var grip = 0 // 0 keiner, 1 neu, 2 verschieben, 3 TL, 4 TR, 5 BL, 6 BR
+    private var lastX = 0f; private var lastY = 0f
+    private var pendingInitial: FloatArray? = initial
+    private val d = ctx.resources.displayMetrics.density
     private val dim = Paint().apply { color = 0x99000000.toInt() }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 4f
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF5252.toInt() }
+    private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF4DF0B4.toInt() }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 13 * ctx.resources.displayMetrics.scaledDensity; typeface = Typeface.DEFAULT_BOLD }
+
+    /** Rahmen als relative Werte (x, y, w, h) oder null, wenn noch keiner steht */
+    fun current(): FloatArray? {
+        if (!hasRect) return null
+        val w = width.toFloat(); val h = height.toFloat()
+        return floatArrayOf(rl / w, rt / h, (rr - rl) / w, (rb - rt) / h)
+    }
+
+    fun confirm() { current()?.let { onDone(it) } }
 
     override fun onDraw(c: Canvas) {
         c.drawBitmap(bmp, null, Rect(0, 0, width, height), null)
-        if (!dragging) return
+        val ini = pendingInitial
+        if (ini != null && width > 0) {
+            rl = ini[0] * width; rt = ini[1] * height; rr = (ini[0] + ini[2]) * width; rb = (ini[1] + ini[3]) * height
+            hasRect = true; pendingInitial = null
+        }
         when (mode) {
             PickMode.REGION -> {
-                val l = min(x0, x1); val r = max(x0, x1); val t = min(y0, y1); val b = max(y0, y1)
-                c.drawRect(0f, 0f, width.toFloat(), t, dim)
-                c.drawRect(0f, b, width.toFloat(), height.toFloat(), dim)
-                c.drawRect(0f, t, l, b, dim)
-                c.drawRect(r, t, width.toFloat(), b, dim)
-                c.drawRect(l, t, r, b, stroke)
+                if (!hasRect) return
+                c.drawRect(0f, 0f, width.toFloat(), rt, dim)
+                c.drawRect(0f, rb, width.toFloat(), height.toFloat(), dim)
+                c.drawRect(0f, rt, rl, rb, dim)
+                c.drawRect(rr, rt, width.toFloat(), rb, dim)
+                c.drawRect(rl, rt, rr, rb, stroke)
+                val hs = 12 * d
+                for ((px, py) in listOf(rl to rt, rr to rt, rl to rb, rr to rb)) c.drawRect(px - hs, py - hs, px + hs, py + hs, handle)
+                c.drawText("${((rr - rl) / width * 100).toInt()} x ${((rb - rt) / height * 100).toInt()} %", rl + 8, maxOf(rt - 10, txt.textSize), txt)
             }
             PickMode.POINT -> {
+                if (!dragging) return
                 c.drawLine(x1, 0f, x1, height.toFloat(), stroke)
                 c.drawLine(0f, y1, width.toFloat(), y1, stroke)
                 c.drawCircle(x1, y1, 14f, fill)
             }
             PickMode.SWIPE -> {
+                if (!dragging) return
                 c.drawLine(x0, y0, x1, y1, stroke)
                 c.drawCircle(x0, y0, 14f, fill)
                 c.drawCircle(x1, y1, 14f, stroke)
@@ -893,7 +939,47 @@ class PickerView(
         }
     }
 
+    private fun gripFor(x: Float, y: Float): Int {
+        if (!hasRect) return 1
+        val slop = 36 * d
+        val cs = listOf(3 to (rl to rt), 4 to (rr to rt), 5 to (rl to rb), 6 to (rr to rb))
+        val near = cs.minByOrNull { hypot(it.second.first - x, it.second.second - y) }!!
+        if (hypot(near.second.first - x, near.second.second - y) <= slop) return near.first
+        return if (x in rl..rr && y in rt..rb) 2 else 1
+    }
+
+    private fun regionTouch(e: MotionEvent) {
+        val minS = 24 * d
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                grip = gripFor(e.x, e.y); lastX = e.x; lastY = e.y
+                if (grip == 1) { x0 = e.x; y0 = e.y; rl = e.x; rr = e.x; rt = e.y; rb = e.y; hasRect = true }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = e.x - lastX; val dy = e.y - lastY
+                when (grip) {
+                    1 -> { rl = min(x0, e.x).coerceIn(0f, width.toFloat()); rr = max(x0, e.x).coerceIn(0f, width.toFloat()); rt = min(y0, e.y).coerceIn(0f, height.toFloat()); rb = max(y0, e.y).coerceIn(0f, height.toFloat()) }
+                    2 -> {
+                        val w = rr - rl; val h = rb - rt
+                        rl = (rl + dx).coerceIn(0f, width - w); rt = (rt + dy).coerceIn(0f, height - h); rr = rl + w; rb = rt + h
+                    }
+                    3 -> { rl = (rl + dx).coerceIn(0f, rr - minS); rt = (rt + dy).coerceIn(0f, rb - minS) }
+                    4 -> { rr = (rr + dx).coerceIn(rl + minS, width.toFloat()); rt = (rt + dy).coerceIn(0f, rb - minS) }
+                    5 -> { rl = (rl + dx).coerceIn(0f, rr - minS); rb = (rb + dy).coerceIn(rt + minS, height.toFloat()) }
+                    6 -> { rr = (rr + dx).coerceIn(rl + minS, width.toFloat()); rb = (rb + dy).coerceIn(rt + minS, height.toFloat()) }
+                }
+                lastX = e.x; lastY = e.y
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                if (grip == 1 && (rr - rl < 12 * d || rb - rt < 12 * d)) hasRect = false
+                grip = 0; invalidate()
+            }
+        }
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (mode == PickMode.REGION) { regionTouch(e); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; x1 = e.x; y1 = e.y; dragging = true; invalidate() }
             MotionEvent.ACTION_MOVE -> { x1 = e.x; y1 = e.y; invalidate() }
@@ -901,12 +987,9 @@ class PickerView(
                 x1 = e.x; y1 = e.y; dragging = false; invalidate()
                 val w = width.toFloat(); val h = height.toFloat()
                 when (mode) {
-                    PickMode.REGION -> {
-                        val l = min(x0, x1); val r = max(x0, x1); val t = min(y0, y1); val b = max(y0, y1)
-                        if (r - l > 12 && b - t > 12) onDone(floatArrayOf(l / w, t / h, (r - l) / w, (b - t) / h))
-                    }
                     PickMode.POINT -> onDone(floatArrayOf(x1 / w, y1 / h))
                     PickMode.SWIPE -> if (hypot(x1 - x0, y1 - y0) > 30) onDone(floatArrayOf(x0 / w, y0 / h, x1 / w, y1 / h))
+                    else -> {}
                 }
             }
         }
