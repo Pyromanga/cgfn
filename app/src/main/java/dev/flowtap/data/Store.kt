@@ -148,6 +148,19 @@ object Store {
         if (_currentId.value == id) setCurrent("")
     }
 
+    /** Selbstheilung: neues Bild als Alternative neben dem alten eintragen (in allen Flows, die das alte nutzen) */
+    fun addAlternative(oldId: String, newId: String) {
+        fun fix(c: Cond): Cond = if (oldId in c.templateIds() && newId !in c.templateIds()) c.copy(extra = (c.extra + newId).takeLast(4)) else c
+        _scripts.value.forEach { s ->
+            if (oldId in s.allTemplates()) {
+                save(s.copy(
+                    steps = s.steps.mapDeep { it.copy(cond = fix(it.cond)) },
+                    watchers = s.watchers.map { w -> w.copy(cond = fix(w.cond), steps = w.steps.mapDeep { it.copy(cond = fix(it.cond)) }) }
+                ))
+            }
+        }
+    }
+
     fun duplicate(id: String): Script? {
         val s = get(id) ?: return null
         val c = s.copy(id = newId(), name = s.name + " (Kopie)")

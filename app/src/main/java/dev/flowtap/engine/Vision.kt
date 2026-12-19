@@ -73,6 +73,126 @@ object Vision {
         }
     }
 
+    data class Found(val score: Float, val cx: Float, val cy: Float, val method: String, val scale: Float = 1f) {
+        val healed: Boolean get() = method != "normal"
+    }
+
+    private fun ncc(a: Mat, t: Mat): Pair<Mat, org.opencv.core.Core.MinMaxLocResult> {
+        val res = Mat()
+        Imgproc.matchTemplate(a, t, res, Imgproc.TM_CCOEFF_NORMED)
+        return res to Core.minMaxLoc(res)
+    }
+
+    /** Abstand zum zweitbesten Treffer ausserhalb der Nachbarschaft = wie eindeutig der Treffer ist */
+    private fun margin(r: Mat, mm: Core.MinMaxLocResult, tw: Int, th: Int): Double {
+        val r2 = r.clone()
+        val x0 = maxOf(0, (mm.maxLoc.x - tw / 2).toInt()); val y0 = maxOf(0, (mm.maxLoc.y - th / 2).toInt())
+        val x1 = minOf(r2.cols(), (mm.maxLoc.x + tw / 2).toInt() + 1); val y1 = minOf(r2.rows(), (mm.maxLoc.y + th / 2).toInt() + 1)
+        if (x1 > x0 && y1 > y0) r2.submat(y0, y1, x0, x1).setTo(org.opencv.core.Scalar(-1.0))
+        val second = Core.minMaxLoc(r2).maxVal
+        r2.release()
+        return mm.maxVal - second
+    }
+
+    private fun edgeMat(g: Mat): Mat {
+        val b = Mat(); val e = Mat()
+        Imgproc.GaussianBlur(g, b, Size(3.0, 3.0), 0.0)
+        Imgproc.Canny(b, e, 60.0, 160.0)
+        b.release()
+        return e
+    }
+
+    /** Ausschnitt des Bildschirms, so gross wie das Template (zum Auffrischen und Pruefen) */
+    fun window(frame: Bitmap, tpl: Bitmap, f: Found): Bitmap? {
+        val w = (tpl.width * f.scale).toInt(); val h = (tpl.height * f.scale).toInt()
+        val x0 = (f.cx - w / 2f).toInt(); val y0 = (f.cy - h / 2f).toInt()
+        if (w < 4 || h < 4 || x0 < 0 || y0 < 0 || x0 + w > frame.width || y0 + h > frame.height) return null
+        val c = Bitmap.createBitmap(frame, x0, y0, w, h)
+        return if (c.width == tpl.width && c.height == tpl.height) c else Bitmap.createScaledBitmap(c, tpl.width, tpl.height, true)
+    }
+
+    /** Gleicher Rahmen, anderer Inhalt faellt durch: Kanten im Innenbereich muessen sich ueberlappen */
+    private fun verify(frame: Bitmap, tpl: Bitmap, f: Found): Boolean {
+        val win = window(frame, tpl, f) ?: return false
+        val a = Mat(); val b = Mat()
+        try {
+            Utils.bitmapToMat(win, a); Utils.bitmapToMat(tpl, b)
+            Imgproc.cvtColor(a, a, Imgproc.COLOR_RGBA2GRAY); Imgproc.cvtColor(b, b, Imgproc.COLOR_RGBA2GRAY)
+            val ea = edgeMat(a); val eb = edgeMat(b)
+            val ix = (tpl.width * 0.18).toInt(); val iy = (tpl.height * 0.18).toInt()
+            if (tpl.width - 2 * ix < 4 || tpl.height - 2 * iy < 4) { ea.release(); eb.release(); return true }
+            val r = org.opencv.core.Rect(ix, iy, tpl.width - 2 * ix, tpl.height - 2 * iy)
+            val ia = ea.submat(r); val ib = eb.submat(r)
+            val k = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0))
+            val da = Mat(); val db = Mat()
+            Imgproc.dilate(ia, da, k); Imgproc.dilate(ib, db, k)
+            val inter = Mat(); val uni = Mat()
+            Core.bitwise_and(da, db, inter); Core.bitwise_or(da, db, uni)
+            val u = Core.countNonZero(uni)
+            val iou = if (u == 0) 1.0 else Core.countNonZero(inter).toDouble() / u
+            listOf(ea, eb, ia, ib, k, da, db, inter, uni).forEach { it.release() }
+            return iou >= 0.6
+        } finally { a.release(); b.release() }
+    }
+
+    /**
+     * Suche mit Selbstheilung. Reihenfolge: normal -> ganzer Bildschirm -> andere Groesse -> Kanten (Farbwechsel).
+     * Jeder geheilte Treffer wird auf Eindeutigkeit und Inhalt geprueft (siehe tools/heal_lab).
+     */
+    fun findRobust(frame: Bitmap, tpl: Bitmap, region: Region, thr: Float, heal: Boolean): Found? {
+        find(frame, tpl, region)?.let { if (it.score >= thr) return Found(it.score, it.cx, it.cy, "normal") }
+        if (!heal) return null
+        ensure()
+        if (!ready) return null
+        val f = if (frame.width.toLong() * frame.height > 500_000 && tpl.width >= 32 && tpl.height >= 32) 0.5 else 1.0
+        val full = Mat(); val t0 = Mat(); val g = Mat(); val t = Mat()
+        try {
+            Utils.bitmapToMat(frame, full); Utils.bitmapToMat(tpl, t0)
+            Imgproc.cvtColor(full, g, Imgproc.COLOR_RGBA2GRAY); Imgproc.cvtColor(t0, t, Imgproc.COLOR_RGBA2GRAY)
+            if (f != 1.0) {
+                Imgproc.resize(g, g, Size(), f, f, Imgproc.INTER_AREA)
+                Imgproc.resize(t, t, Size(), f, f, Imgproc.INTER_AREA)
+            }
+            val tw = t.cols(); val th = t.rows()
+            fun found(mm: Core.MinMaxLocResult, w: Int, h: Int, method: String, scale: Float) =
+                Found(mm.maxVal.toFloat(), ((mm.maxLoc.x + w / 2.0) / f).toFloat(), ((mm.maxLoc.y + h / 2.0) / f).toFloat(), method, scale)
+
+            // 1) ganzer Bildschirm (Element ist woanders)
+            if (!region.isFull && g.cols() >= tw && g.rows() >= th) {
+                val (r, mm) = ncc(g, t)
+                val ok = mm.maxVal >= thr && margin(r, mm, tw, th) > 0.08
+                r.release()
+                if (ok) found(mm, tw, th, "region", 1f).let { if (verify(frame, tpl, it)) return it }
+            }
+            // 2) andere Groesse (Aufloesung, UI-Skalierung, Animation)
+            var best: Found? = null; var bestMargin = 0.0
+            for (sc in floatArrayOf(0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f, 1.05f, 1.1f, 1.15f, 1.2f, 1.25f, 1.3f, 1.4f)) {
+                val t2 = Mat()
+                Imgproc.resize(t, t2, Size(), sc.toDouble(), sc.toDouble(), if (sc < 1f) Imgproc.INTER_AREA else Imgproc.INTER_CUBIC)
+                if (t2.cols() < g.cols() && t2.rows() < g.rows() && t2.cols() > 4 && t2.rows() > 4) {
+                    val (r, mm) = ncc(g, t2)
+                    val c = found(mm, t2.cols(), t2.rows(), "scale %.2f".format(java.util.Locale.US, sc), sc)
+                    if (best == null || c.score > best.score) { best = c; bestMargin = margin(r, mm, t2.cols(), t2.rows()) }
+                    r.release()
+                }
+                t2.release()
+            }
+            val b = best
+            if (b != null && b.score >= thr - 0.10f && bestMargin > 0.08 && verify(frame, tpl, b)) return b
+            // 3) Kanten (Farbe / Theme geaendert, Form gleich)
+            val eg = edgeMat(g); val et = edgeMat(t)
+            try {
+                val (r, mm) = ncc(eg, et)
+                val ok = mm.maxVal >= 0.85 && margin(r, mm, tw, th) > 0.12
+                r.release()
+                if (ok) found(mm, tw, th, "kanten", 1f).let { if (verify(frame, tpl, it)) return it }
+            } finally { eg.release(); et.release() }
+            return null
+        } finally {
+            full.release(); t0.release(); g.release(); t.release()
+        }
+    }
+
     fun near(c1: Int, c2: Int, tol: Int): Boolean =
         abs(Color.red(c1) - Color.red(c2)) <= tol &&
             abs(Color.green(c1) - Color.green(c2)) <= tol &&

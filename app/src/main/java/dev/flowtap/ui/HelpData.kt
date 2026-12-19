@@ -77,6 +77,8 @@ object HelpData {
         )),
         HelpSection("Fortgeschritten", "Wenn Flows laenger laufen sollen.", listOf(
             HelpEntry("Watcher", "Regeln, die nebenbei ueberwacht werden, z.B. Werbung wegtippen. Taucht das Bild auf, laufen die Schritte, danach geht der Flow weiter. Mit Abkuehlzeit gegen Dauerfeuer.", "Watcher: Bild \"Schliessen X\" > tippen."),
+            HelpEntry("Selbstheilung", "Findet FlowTap ein Bild nicht, probiert es der Reihe nach: ganzer Bildschirm (Element ist woanders), andere Groesse (andere Aufloesung oder UI-Skalierung), Kanten (Farbe oder Theme geaendert). Jeder Treffer wird auf Eindeutigkeit und Inhalt geprueft, damit nicht der falsche, aehnlich aussehende Button getippt wird. Bei Erfolg speichert FlowTap das neue Aussehen als zusaetzliche Variante, beim naechsten Mal passt es normal. Im Protokoll steht \"Selbstheilung\". Abschalten: Optionen. Aenderst du im Spiel nur den Text, hilft das nicht, dann das Bild neu aufnehmen.", "Login-Button wandert nach unten und wird groesser: der Flow tippt ihn trotzdem."),
+            HelpEntry("Selbsttest", "Start > Selbsttest Bilderkennung. Erfindet Bildschirme (verschoben, groesser, kleiner, andere Farbe, falscher Button) und zeigt, was gefunden wird. Gut nach jedem Update und auf einem neuen Handy."),
             HelpEntry("Humanizer", "Zufaellige Abweichung bei Position und Timing. Optionen > Jitter."),
             HelpEntry("Festhaengen erkennen", "Aendert sich der Bildschirm lange nicht, startet ein Rettungs-Baustein (z.B. App neu starten). Nach fuenf Versuchen stoppt der Flow."),
             HelpEntry("Auto-Start", "Startet den Flow selbst, sobald die gebundene App oeffnet."),

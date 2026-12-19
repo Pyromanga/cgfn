@@ -1,0 +1,5 @@
+{"name":"Beispiel: Login per Text","steps":[
+{"type":"LAUNCH_APP","text":"com.example.game","ms":5000},
+{"type":"TAP_IMAGE","cond":{"type":"TEXT","text":"Login","region":{"x":0.1,"y":0.5,"w":0.8,"h":0.35}},"timeoutMs":15000,"ms":1000,"note":"Login-Button"},
+{"type":"WAIT_COND","cond":{"type":"TEXT","text":"Spielen","region":{"x":0,"y":0.5,"w":1,"h":0.5}},"timeoutMs":20000,"ms":500},
+{"type":"LOG","text":"Eingeloggt"}]}

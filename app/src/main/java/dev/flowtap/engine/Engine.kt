@@ -166,16 +166,27 @@ class Engine(
         val h = when (c.type) {
             CondType.IMAGE -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
-                var best: Vision.Match? = null
+                var best: Vision.Found? = null
+                var bestTpl: Bitmap? = null
+                var bestId = ""
                 var any = false
-                for (id in c.templateIds()) {
+                val heal = root.selfHeal && !c.negate
+                for (id in c.templateIds().flatMap { listOf(it) + (healed[it] ?: emptyList()) }) {
                     val tpl = Store.template(id) ?: continue
                     any = true
-                    val m = Vision.find(f, tpl, c.region)
-                    if (m != null && (best == null || m.score > best.score)) best = m
+                    // die teure Heilungs-Suche hoechstens alle 1,5 s je Bild
+                    val canHeal = heal && now() - (lastHeal[id] ?: 0L) > 1500
+                    val m = Vision.findRobust(f, tpl, c.region, c.threshold, canHeal)
+                    if (canHeal) lastHeal[id] = now()
+                    if (m != null && (best == null || m.score > best.score)) { best = m; bestTpl = tpl; bestId = id }
                 }
                 if (!any) return Hit(false, info = "Template fehlt")
-                if (best == null) Hit(false, info = "-") else Hit(best.score >= c.threshold, best.cx, best.cy, "%.2f".format(best.score))
+                val b = best
+                if (b == null) Hit(false, info = "-")
+                else {
+                    if (b.healed) refresh(f, bestTpl!!, bestId, b)
+                    Hit(true, b.cx, b.cy, "%.2f".format(b.score) + if (b.healed) " (${b.method})" else "")
+                }
             }
             CondType.NODE -> {
                 val n = dev.findNode(c.text, c.viewId)
@@ -214,6 +225,19 @@ class Engine(
             }
         }
         return if (c.negate) h.copy(found = !h.found) else h
+    }
+
+    private val healed = HashMap<String, List<String>>()
+    private val lastHeal = HashMap<String, Long>()
+
+    /** Geheilter Treffer: Bild in der neuen Form als Alternative speichern, damit es beim naechsten Mal normal passt */
+    private fun refresh(f: Bitmap, tpl: Bitmap, oldId: String, m: Vision.Found) {
+        if ((healed[oldId]?.size ?: 0) >= 3) return
+        val win = Vision.window(f, tpl, m) ?: return
+        val nid = Store.saveTemplate(win)
+        healed[oldId] = (healed[oldId] ?: emptyList()) + nid
+        Store.addAlternative(oldId, nid)
+        log("Selbstheilung: Bild neu gefunden (${m.method}, ${"%.2f".format(m.score)}). Neue Variante gespeichert.")
     }
 
     private suspend fun poll(c: Cond, timeoutMs: Long): Hit {

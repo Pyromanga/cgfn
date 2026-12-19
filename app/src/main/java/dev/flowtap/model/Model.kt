@@ -134,6 +134,8 @@ data class Script(
     val stuckModule: String = "",
     /** Startet automatisch (nach 5 s Vorlauf), sobald targetPackage in den Vordergrund kommt */
     val autoStart: Boolean = false,
+    /** Selbstheilung: Bild nicht gefunden -> andere Position/Groesse/Farbe probieren und das Bild auffrischen */
+    val selfHeal: Boolean = true,
 )
 
 fun defaultStep(t: StepType): Step = when (t) {

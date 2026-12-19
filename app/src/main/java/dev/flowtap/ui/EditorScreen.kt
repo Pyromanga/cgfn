@@ -131,6 +131,9 @@ private fun OptionsTab(script: Script, upd: (Script) -> Unit) {
         }
         Text("Auto-Auswahl", style = MaterialTheme.typography.titleMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(script.selfHeal, { upd(script.copy(selfHeal = it)) }); Text("Selbstheilung (Bild nicht gefunden: andere Position, Groesse, Farbe probieren)")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(script.autoStart, { upd(script.copy(autoStart = it)) })
             Text("Automatisch starten, wenn die App oeffnet (5 s Vorlauf)")
         }

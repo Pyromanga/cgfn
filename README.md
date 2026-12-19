@@ -187,3 +187,7 @@ app/src/main/java/dev/flowtap/
 - **Hilfe-Tab**: jeder Flyover-Knopf, jeder Schritt und jede Bedingung mit Beispiel, durchsuchbar. Einfuehrung beim ersten Start.
 - **📸 Analyse** (Flyover): Screenshot + Bedienelemente + Texte. In Bibliothek > Analysen ordnest du Rahmen ein (klickbar, Anzeige, Bild, Eingabefeld), zeichnest fehlende nach und baust daraus per Knopf einen Flow.
 - **KI-Export**: Teilen von markiertem Screenshot, Original und fertigem Auftrag; oder ZIP. Antwort der KI mit Flow-JSON wieder einfuegen (Flows > "KI-Antwort einfuegen").
+
+## 4e. Selbstheilung (0.5)
+
+Findet ein Flow ein Bild nicht, probiert FlowTap: ganzer Bildschirm, andere Groesse, Kanten (Farbwechsel). Treffer werden auf Eindeutigkeit und Inhalt geprueft; bei Erfolg wird das neue Aussehen als Variante gespeichert. Test: `tools/heal_lab` (CI-Job `heal-lab`) und in der App Start > "Selbsttest Bilderkennung". Details: `examples/heal/README.md`.

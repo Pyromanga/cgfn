@@ -21,6 +21,7 @@ import dev.flowtap.engine.RunLog
 import dev.flowtap.service.CaptureService
 import dev.flowtap.service.FlowAccessibilityService
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
@@ -114,6 +115,8 @@ fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
             SoftButton("Backup speichern") { backupLauncher.launch("flowtap-backup.zip") }
         }
 
+        SelfTestPanel()
+
         Panel(onClick = openHelp) {
             Text("Neu hier?", style = MaterialTheme.typography.titleMedium)
             Text("Im Tab Hilfe wird jeder Knopf erklaert, mit Beispielen zum Nachbauen.", style = MaterialTheme.typography.bodyMedium)
@@ -140,4 +143,36 @@ fun TabColumn(content: @Composable ColumnScope.() -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content
     )
+}
+
+@Composable
+private fun SelfTestPanel() {
+    var results by remember { mutableStateOf<List<dev.flowtap.engine.SelfTest.Result>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Panel {
+        Text("Selbsttest Bilderkennung", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Prueft mit erfundenen Bildschirmen, ob die Selbstheilung Buttons findet, die verschoben, groesser, kleiner oder anders gefaerbt sind, und ob sie falsche Buttons ablehnt.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        SoftButton(if (busy) "Laeuft ..." else "Test starten") {
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    results = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { dev.flowtap.engine.SelfTest.run() }
+                    busy = false
+                }
+            }
+        }
+        results?.let { list ->
+            val good = list.count { it.ok }
+            Text("$good von ${list.size} bestanden", style = MaterialTheme.typography.titleSmall,
+                color = if (good == list.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+            list.forEach { r ->
+                Text((if (r.ok) "✓ " else "✗ ") + r.name + " (" + r.expect + "): " + r.detail, style = MaterialTheme.typography.bodySmall,
+                    color = if (r.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            }
+        }
+    }
 }
