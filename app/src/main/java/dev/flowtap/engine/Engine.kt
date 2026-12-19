@@ -138,6 +138,12 @@ class Engine(
         currentCoroutineContext().ensureActive()
     }
 
+    private suspend fun loopPause(s: Step) {
+        val extra = if (s.pauseRandMs > 0) Random.nextLong(0, s.pauseRandMs + 1) else 0L
+        val p = rj(s.pauseMs + extra, root.timingJitterPct)
+        if (p > 0) pause(p) else delay(20)
+    }
+
     private fun rj(base: Long, pct: Int): Long {
         if (pct <= 0 || base <= 0) return base
         val d = base * pct / 100
@@ -345,7 +351,7 @@ class Engine(
                     while (s.count == 0 || i < s.count) {
                         exec(s.body)
                         i++
-                        delay(20)
+                        if (s.count == 0 || i < s.count) loopPause(s) else delay(20)
                     }
                 } catch (e: BreakLoop) {
                 }
@@ -356,7 +362,7 @@ class Engine(
                         invalidate()
                         if (!eval(s.cond).found) break
                         exec(s.body)
-                        delay(20)
+                        loopPause(s)
                     }
                 } catch (e: BreakLoop) {
                 }

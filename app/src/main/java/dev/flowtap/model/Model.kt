@@ -93,6 +93,9 @@ data class Step(
     val count: Int = 1,
     val cond: Cond = Cond(),
     val timeoutMs: Long = 5000,
+    /** Schleifen: Pause zwischen zwei Durchlaeufen (+ zufaellig bis pauseRandMs) */
+    val pauseMs: Long = 0,
+    val pauseRandMs: Long = 0,
     val stopOnTimeout: Boolean = false,
     val body: List<Step> = emptyList(),
     val elseBody: List<Step> = emptyList(),
@@ -185,8 +188,8 @@ fun Step.describeCore(): String = when (type) {
     StepType.WAIT -> "Warte ${ms}ms" + if (randMs > 0) " (+bis ${randMs})" else ""
     StepType.WAIT_COND -> "Warte bis ${cond.describe()} (max ${timeoutMs}ms)"
     StepType.IF -> "Wenn ${cond.describe()}"
-    StepType.LOOP -> if (count == 0) "Endlos wiederholen" else "${count}x wiederholen"
-    StepType.WHILE -> "Solange ${cond.describe()}"
+    StepType.LOOP -> (if (count == 0) "Endlos wiederholen" else "${count}x wiederholen") + if (pauseMs > 0) ", ${pauseMs}ms Pause" else ""
+    StepType.WHILE -> "Solange ${cond.describe()}" + if (pauseMs > 0) ", ${pauseMs}ms Pause" else ""
     StepType.BREAK -> "Schleife verlassen"
     StepType.CALL -> "Script ausfuehren: ${dev.flowtap.data.Store.get(text)?.name ?: "?"}"
     StepType.ENSURE -> "Sicherstellen: ${cond.describe()} (max ${count}x)"

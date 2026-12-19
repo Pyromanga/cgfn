@@ -51,7 +51,7 @@ object HelpData {
             HelpEntry("Warten", "Feste Zeit. Mit \"zufaellig\" kommt eine kleine Schwankung dazu, damit es menschlicher wirkt."),
             HelpEntry("Warten bis ...", "Pausiert, bis die Bedingung stimmt. Danach geht es sofort weiter."),
             HelpEntry("Wenn ... dann ... sonst", "Verzweigung. Der Dann-Teil laeuft, wenn die Bedingung stimmt, sonst der Sonst-Teil.", "Wenn \"Belohnung\" sichtbar: antippen, sonst weiter."),
-            HelpEntry("Wiederholen", "N-mal, 0 bedeutet endlos (bis Stop oder Zeitlimit des Flows).", "50-mal: Kampf starten, warten, Beute einsammeln."),
+            HelpEntry("Wiederholen", "N-mal, 0 bedeutet endlos (bis Stop oder Zeitlimit des Flows). Im Schritt stellst du die Anzahl und die Pause zwischen den Durchlaeufen ein, optional mit Zufall dazu. Die Pause kommt nur zwischen den Runden, nicht nach der letzten. Zeiten innerhalb einer Runde stellst du an den Schritten im Block ein (Wartezeit nach dem Schritt).", "50-mal: Kampf starten, warten, Beute einsammeln."),
             HelpEntry("Solange ...", "Wiederholt, solange eine Bedingung stimmt."),
             HelpEntry("Schleife verlassen", "Bricht die innerste Schleife ab. Meist in einem Wenn-Block."),
             HelpEntry("Baustein aufrufen", "Fuehrt einen anderen Flow oder Baustein aus und kehrt danach zurueck. Ein Baustein, viele Flows.", "Baustein \"Login\" in drei Spielen wiederverwenden."),

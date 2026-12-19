@@ -129,8 +129,18 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                         PostDelay(s, upd)
                     }
                     StepType.WAIT -> PostDelay(s, upd, "Dauer (ms)")
-                    StepType.IF, StepType.WHILE -> CondEditor(s.cond, { upd(s.copy(cond = it)) })
-                    StepType.LOOP -> NumField("Anzahl (0 = endlos)", s.count.toLong(), { upd(s.copy(count = it.toInt())) }, Modifier.fillMaxWidth())
+                    StepType.IF -> CondEditor(s.cond, { upd(s.copy(cond = it)) })
+                    StepType.WHILE -> {
+                        CondEditor(s.cond, { upd(s.copy(cond = it)) })
+                        NumField("Pause zwischen Durchlaeufen (ms)", s.pauseMs, { upd(s.copy(pauseMs = it)) }, Modifier.fillMaxWidth())
+                        NumField("Zufaellig dazu bis (ms)", s.pauseRandMs, { upd(s.copy(pauseRandMs = it)) }, Modifier.fillMaxWidth())
+                    }
+                    StepType.LOOP -> {
+                        NumField("Anzahl (0 = endlos)", s.count.toLong(), { upd(s.copy(count = it.toInt())) }, Modifier.fillMaxWidth())
+                        NumField("Pause zwischen Durchlaeufen (ms)", s.pauseMs, { upd(s.copy(pauseMs = it)) }, Modifier.fillMaxWidth())
+                        NumField("Zufaellig dazu bis (ms)", s.pauseRandMs, { upd(s.copy(pauseRandMs = it)) }, Modifier.fillMaxWidth())
+                        Text("Beispiel: 50 Durchlaeufe, 3000 ms Pause, bis 1000 ms zufaellig = 3 bis 4 s zwischen den Runden.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                    }
                     StepType.SET_VAR, StepType.ADD_VAR -> {
                         TextF("Variablenname", s.name, { upd(s.copy(name = it)) }, Modifier.fillMaxWidth())
                         NumField("Wert", s.value.toLong(), { upd(s.copy(value = it.toInt())) }, Modifier.fillMaxWidth())
