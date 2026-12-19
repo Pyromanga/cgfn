@@ -214,10 +214,15 @@ fun AnalysisScreen(id: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
         }
         SectionTitle("An eine KI geben")
         Text(
-            "Teilt den markierten Screenshot, das Original und einen fertigen Auftrag. Die KI beschreibt den Bildschirm, schlaegt Schritte vor und kann einen Flow liefern. Pruefe vorher, dass im Bild nichts Privates zu sehen ist.",
+            "Der Text allein ist winzig und enthaelt alle Elemente mit Position, Namen und Notizen. Fuer die meisten Faelle reicht er. Ein kleines Bild hilft, wenn Symbole ohne Text wichtig sind. Pruefe vorher, dass nichts Privates zu sehen ist.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline
         )
-        BigButton("Teilen (Bilder + Text)", Modifier.fillMaxWidth()) { AiExport.share(ctx, a, shot) }
+        val kb = remember(a.elements, a.note, a.name) {
+            AiExport.Mode.values().associateWith { AiExport.approxKb(a, shot, it) }
+        }
+        BigButton("Nur Text (${kb[AiExport.Mode.TEXT]} KB)", Modifier.fillMaxWidth()) { AiExport.share(ctx, a, shot, AiExport.Mode.TEXT) }
+        SoftButton("Text + kleines Bild (ca. ${kb[AiExport.Mode.SMALL]} KB)", Modifier.fillMaxWidth()) { AiExport.share(ctx, a, shot, AiExport.Mode.SMALL) }
+        SoftButton("Volle Bilder (mehrere MB)", Modifier.fillMaxWidth()) { AiExport.share(ctx, a, shot, AiExport.Mode.FULL) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             SoftButton("Auftrag kopieren", Modifier.weight(1f)) {
                 AiExport.copyPrompt(ctx, a)

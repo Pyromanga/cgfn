@@ -81,11 +81,11 @@ fun FlowsTab(onEdit: (String) -> Unit, onPasteAi: () -> Unit) {
             onEdit(flow.id)
         }) { Text("Vorlage: App starten + Login anlegen") }
 
-        scripts.filter { !it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
+        scripts.filter { !it.module }.forEach { s -> ScriptCard(ctx, s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
         if (scripts.any { it.module }) {
             SectionTitle("🧩 Bausteine")
             Text("Teil-Flows, die du in jedem Flow per \"Schritt hinzufuegen\" einsetzen kannst.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-            scripts.filter { it.module }.forEach { s -> ScriptCard(s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
+            scripts.filter { it.module }.forEach { s -> ScriptCard(ctx, s, s.id == current, onEdit, { exp(s) }, { deleteId = s.id }) }
         }
     }
 
@@ -101,7 +101,7 @@ fun FlowsTab(onEdit: (String) -> Unit, onPasteAi: () -> Unit) {
 }
 
 @Composable
-private fun ScriptCard(s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
+private fun ScriptCard(ctx: android.content.Context, s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Panel(accent = if (isCurrent) MaterialTheme.colorScheme.primary else null, onClick = { onEdit(s.id) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +114,12 @@ private fun ScriptCard(s: Script, isCurrent: Boolean, onEdit: (String) -> Unit, 
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Im Flyover waehlen") }, onClick = { menu = false; Store.setCurrent(s.id) })
                     DropdownMenuItem(text = { Text("Kopie anlegen") }, onClick = { menu = false; Store.duplicate(s.id) })
+                    DropdownMenuItem(text = { Text("Als Text fuer KI kopieren") }, onClick = {
+                        menu = false
+                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("FlowTap Flow", dev.flowtap.engine.AiExport.flowPrompt(s)))
+                        Toast.makeText(ctx, "Kopiert. Ersetze \"(hier eintragen)\" durch deinen Wunsch.", Toast.LENGTH_LONG).show()
+                    })
                     DropdownMenuItem(text = { Text("Exportieren") }, onClick = { menu = false; onExport() })
                     DropdownMenuItem(text = { Text("Loeschen") }, onClick = { menu = false; onDelete() })
                 }

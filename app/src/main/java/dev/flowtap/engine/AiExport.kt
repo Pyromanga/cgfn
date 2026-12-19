@@ -124,22 +124,57 @@ object AiExport {
         cm.setPrimaryClip(ClipData.newPlainText("FlowTap Prompt", prompt(a)))
     }
 
-    /** Teilt markiertes Bild, Original und Aufgabentext ueber das Android-Teilen-Menue. */
-    fun share(ctx: Context, a: Analysis, shot: Bitmap) {
-        val dir = File(ctx.cacheDir, "share").also { it.deleteRecursively(); it.mkdirs() }
-        val f1 = File(dir, "annotated.png").also { f -> f.outputStream().use { annotated(a, shot).compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        val f2 = File(dir, "screenshot.png").also { f -> f.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-        val auth = ctx.packageName + ".files"
-        val uris = arrayListOf(FileProvider.getUriForFile(ctx, auth, f1), FileProvider.getUriForFile(ctx, auth, f2))
-        val i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            type = "image/png"
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-            putExtra(Intent.EXTRA_TEXT, prompt(a))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            clipData = ClipData.newRawUri("", uris[0]).also { cd -> cd.addItem(ClipData.Item(uris[1])) }
+    enum class Mode { TEXT, SMALL, FULL }
+
+    /** Verkleinertes, markiertes Bild als JPEG (ca. 100-200 KB) */
+    fun smallJpeg(a: Analysis, shot: Bitmap, maxW: Int = 720): ByteArray {
+        val ann = annotated(a, shot)
+        val sc = maxW.toFloat() / ann.width
+        val small = if (sc < 1f) Bitmap.createScaledBitmap(ann, maxW, (ann.height * sc).toInt(), true) else ann
+        return java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+    }
+
+    fun approxKb(a: Analysis, shot: Bitmap, mode: Mode): Int = when (mode) {
+        Mode.TEXT -> prompt(a).toByteArray().size / 1024 + 1
+        Mode.SMALL -> (smallJpeg(a, shot).size + prompt(a).toByteArray().size) / 1024 + 1
+        Mode.FULL -> shot.width * shot.height / 900
+    }
+
+    /** Teilt ueber das Android-Teilen-Menue: nur Text, Text + kleines Bild, oder volle Bilder. */
+    fun share(ctx: Context, a: Analysis, shot: Bitmap, mode: Mode) {
+        val i: Intent
+        if (mode == Mode.TEXT) {
+            i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, prompt(a)) }
+        } else {
+            val dir = File(ctx.cacheDir, "share").also { it.deleteRecursively(); it.mkdirs() }
+            val auth = ctx.packageName + ".files"
+            val uris = ArrayList<android.net.Uri>()
+            if (mode == Mode.SMALL) {
+                val f = File(dir, "screen_small.jpg").also { it.writeBytes(smallJpeg(a, shot)) }
+                uris += FileProvider.getUriForFile(ctx, auth, f)
+            } else {
+                val f1 = File(dir, "annotated.png").also { f -> f.outputStream().use { annotated(a, shot).compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                val f2 = File(dir, "screenshot.png").also { f -> f.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                uris += FileProvider.getUriForFile(ctx, auth, f1); uris += FileProvider.getUriForFile(ctx, auth, f2)
+            }
+            i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = if (mode == Mode.SMALL) "image/jpeg" else "image/png"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                putExtra(Intent.EXTRA_TEXT, prompt(a))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri("", uris[0]).also { cd -> uris.drop(1).forEach { u -> cd.addItem(ClipData.Item(u)) } }
+            }
         }
         ctx.startActivity(Intent.createChooser(i, "Analyse teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+
+    private val compact = kotlinx.serialization.json.Json { encodeDefaults = false; ignoreUnknownKeys = true }
+
+    /** Flow als kurzer Text fuer eine KI (Standardwerte weggelassen) mit Bitte um Pruefung/Aenderung */
+    fun flowPrompt(s: Script): String =
+        "Das ist ein Flow fuer die Android-App FlowTap (JSON, Positionen relativ 0..1, Zeiten in ms). Bitte pruefe ihn auf Fehler und Luecken " +
+            "und gib bei Aenderungen den ganzen verbesserten Flow wieder als ein JSON in einem Codeblock aus. Aendere nichts, was ich nicht verlange.\n\n" +
+            "Mein Wunsch: (hier eintragen)\n\n" + compact.encodeToString(s.copy(updated = 0))
 }
 
 /** Liest eine KI-Antwort und holt den Flow (JSON) heraus. */
