@@ -76,17 +76,19 @@ object Explorer {
     @Volatile var symbolsOn = false
 
     private var job: Job? = null
+    private var uiRef: Ui? = null
 
     fun start(ctx: Context, dev: Device, ui: Ui, tree: () -> List<TreeNode>, pkg: String) {
         if (running.value) return
         skip = false; never = false; teach = false; pause = false; stop = false
         running.value = true
+        uiRef = ui
         Live.force = true
         job = CoroutineScope(Dispatchers.Default).launch {
-            val s = Session(ctx, dev, ui, tree, pkg)
-            try { s.run() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { RunLog.add("Erkunden-Fehler: ${e.message}") }
+            var s: Session? = null
+            try { s = Session(ctx, dev, ui, tree, pkg); s.run() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { RunLog.add("Erkunden-Fehler: ${e.message}") }
             finally {
-                runCatching { s.finish() }
+                runCatching { s?.finish() }
                 Live.clear(); Live.force = false
                 ui.close()
                 running.value = false
@@ -94,7 +96,15 @@ object Explorer {
         }
     }
 
-    fun halt() { stop = true }
+    fun halt() {
+        stop = true
+        job?.cancel()
+        // Notausgang: falls die Coroutine haengt, nach 2 s Oberflaeche trotzdem wegraeumen
+        CoroutineScope(Dispatchers.Default).launch {
+            delay(2000)
+            if (running.value && job?.isActive != true) { Live.clear(); Live.force = false; uiRef?.close(); running.value = false }
+        }
+    }
 
     // ---------- Ablage / Teilen ----------
 

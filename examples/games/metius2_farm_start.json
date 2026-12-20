@@ -206,8 +206,7 @@
     "type": "CALL",
     "text": "@M2 Aufsteigen",
     "ms": 500,
-    "enabled": false,
-    "note": "Einschalten, wenn du abgestiegen bist"
+    "note": "Sattel tippen (schaltet um: sitzt du schon auf, steigst du ab)"
    },
    {
     "type": "CALL",

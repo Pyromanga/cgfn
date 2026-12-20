@@ -384,8 +384,7 @@ object Templates {
     "type": "CALL",
     "text": "@M2 Aufsteigen",
     "ms": 500,
-    "enabled": false,
-    "note": "Einschalten, wenn du abgestiegen bist"
+    "note": "Sattel tippen (schaltet um: sitzt du schon auf, steigst du ab)"
    },
    {
     "type": "CALL",
@@ -400,7 +399,7 @@ object Templates {
  }
 }"""),
         Tpl("Metius2: Kampf-Runde",
-            "Prototyp ohne Autojagd: Angriff, warten, zweimal Aufheben, in Schleife mit Pause. Stoppt nach 10 Minuten. Ungetestet.",
+            "Aufsteigen, dann Schleife: Ziel per Text antippen (Wolf, anpassbar), Angriff und Aufheben gedrueckt halten. Stoppt nach 10 Minuten.",
             """{
  "modules": [
   {
@@ -485,18 +484,38 @@ object Templates {
      "ms": 500
     }
    ]
+  },
+  {
+   "name": "M2 Aufsteigen",
+   "module": true,
+   "description": "Tippt den Sattel (Reittier). ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
+   "steps": [
+    {
+     "type": "TAP",
+     "x": 0.617,
+     "y": 0.631,
+     "ms": 1500,
+     "note": "Sattel"
+    }
+   ]
   }
  ],
  "flow": {
   "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
   "maxRuntimeSec": 600,
-  "description": "Prototyp: Angriff, kurz warten, Aufheben. Stoppt nach 10 min. Angriff-Knopf zielt auf das naechste Ziel (zu pruefen).",
+  "description": "Aufsteigen, dann Schleife: Ziel antippen (Namen im Text-Schritt anpassen, hier Wolf), Angriff gedrueckt halten, Aufheben gedrueckt halten. Stoppt nach 10 min.",
   "steps": [
    {
     "type": "CALL",
     "text": "@M2 Fenster schliessen",
     "ms": 300
+   },
+   {
+    "type": "CALL",
+    "text": "@M2 Aufsteigen",
+    "ms": 500,
+    "note": "Sattel (toggelt!)"
    },
    {
     "type": "LOOP",
@@ -505,30 +524,53 @@ object Templates {
     "pauseRandMs": 800,
     "body": [
      {
-      "type": "TAP",
+      "type": "TAP_IMAGE",
+      "cond": {
+       "type": "TEXT",
+       "text": "Wolf",
+       "region": {
+        "x": 0.15,
+        "y": 0.1,
+        "w": 0.7,
+        "h": 0.65
+       }
+      },
+      "timeoutMs": 2500,
+      "value": 70,
+      "ms": 500,
+      "note": "Ziel antippen (Name 'Wolf' im Text anpassen)"
+     },
+     {
+      "type": "LONG_PRESS",
       "x": 0.916,
       "y": 0.791,
-      "ms": 800,
-      "note": "Angriff"
+      "holdMs": 2500,
+      "ms": 600,
+      "note": "Angriff halten"
      },
      {
-      "type": "WAIT",
-      "ms": 1500,
-      "randMs": 800
-     },
-     {
-      "type": "TAP",
+      "type": "LONG_PRESS",
       "x": 0.692,
       "y": 0.631,
+      "holdMs": 400,
       "ms": 500,
-      "note": "Aufheben (Hand)"
+      "note": "Aufheben halten"
      },
      {
-      "type": "TAP",
+      "type": "LONG_PRESS",
       "x": 0.692,
       "y": 0.631,
+      "holdMs": 400,
       "ms": 500,
-      "note": "Aufheben (Hand)"
+      "note": "Aufheben halten"
+     },
+     {
+      "type": "LONG_PRESS",
+      "x": 0.692,
+      "y": 0.631,
+      "holdMs": 400,
+      "ms": 500,
+      "note": "Aufheben halten"
      }
     ],
     "note": "Endlos, mit Pause"
