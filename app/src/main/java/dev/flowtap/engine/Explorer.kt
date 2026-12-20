@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import dev.flowtap.data.Store
 import dev.flowtap.model.TreeNode
+import dev.flowtap.service.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -555,7 +556,7 @@ object Explorer {
             log("Beendet: ${screens.size} Screens, $actions Aktionen")
             save(true)
             root(ctx).listFiles { f -> f.isDirectory }.orEmpty().sortedByDescending { it.name }.drop(3).forEach { it.deleteRecursively() }
-            dev.flowtap.service.Notifier.finished("FlowTap: Erkundung fertig", "${screens.size} Screens, $actions Aktionen. Start > Erkundungen > ZIP teilen.")
+            Notifier.finished("FlowTap: Erkundung fertig", "${screens.size} Screens, $actions Aktionen. Start > Erkundungen > ZIP teilen.")
         }
     }
 }
