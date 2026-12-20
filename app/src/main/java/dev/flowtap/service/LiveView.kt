@@ -33,7 +33,7 @@ class LiveView(ctx: Context) : View(ctx) {
         val waiting = Live.waitEnd > t
         // "Pausen": nur zeigen, solange gewartet wird oder eine Welle laeuft
         val recentRipple = Live.ripples.any { t - it.at < 700 }
-        val show = mode != 0 && !Live.capturing && (mode == 2 || waiting || recentRipple)
+        val show = (mode != 0 || Live.force) && !Live.capturing && (Live.force || mode == 2 || waiting || recentRipple)
         if (show) draw(c, t, waiting)
         postInvalidateOnAnimation()
     }

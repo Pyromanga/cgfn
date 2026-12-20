@@ -23,6 +23,8 @@ object Live {
     @Volatile var capturing = false
     /** true, solange die Vorschau auf dem Bildschirm liegt */
     @Volatile var visible = false
+    /** true beim Erkunden: Vorschau immer zeigen, unabhaengig von der Einstellung */
+    @Volatile var force = false
     val ripples = CopyOnWriteArrayList<Ripple>()
 
     fun now(): Long = SystemClock.uptimeMillis()

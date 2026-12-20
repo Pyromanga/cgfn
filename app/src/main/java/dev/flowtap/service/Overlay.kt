@@ -174,7 +174,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🔤 Text") { addText() }, btn("🎨 Pixel") { addPixel() }, btn("⇢ Swipe") { addSwipe() }))
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
-            addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }))
+            addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }, btn("🧭 Erkunden") { startExplore() }))
             addView(logView)
         }
 
@@ -308,6 +308,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 if (r) showLive() else hideLive()
                 statusView.visibility = if (r && statusView.text.isNotEmpty()) View.VISIBLE else View.GONE
             }
+        }
+        scope.launch {
+            dev.flowtap.engine.Explorer.running.collect { r -> container.visibility = if (r) View.GONE else View.VISIBLE }
         }
         scope.launch {
             Runner.status.collect {
@@ -693,6 +696,16 @@ class Overlay(private val svc: FlowAccessibilityService) {
             Store.saveAnalysis(a, shot)
             RunLog.add("Analyse gespeichert: ${a.elements.size} Elemente. Oeffne FlowTap > Bibliothek > Analysen.")
         }
+    }
+
+    /** Erkunden-Modus: Flyover verschwindet, eine eigene Leiste uebernimmt */
+    private fun startExplore() {
+        if (dev.flowtap.engine.Explorer.running.value) return
+        if (Runner.running.value) { RunLog.add("Erst den laufenden Flow stoppen"); return }
+        setExpanded(false)
+        val bar = ExploreBar(svc)
+        bar.show()
+        dev.flowtap.engine.Explorer.start(svc.applicationContext, svc, bar, { svc.dumpTree() }, svc.currentPkg)
     }
 
     private fun addLaunch() {

@@ -18,7 +18,7 @@ import kotlin.math.abs
 
 object Vision {
     private var ready = false
-    private fun ensure() {
+    fun ensure() {
         if (!ready) ready = OpenCVLoader.initLocal()
     }
 

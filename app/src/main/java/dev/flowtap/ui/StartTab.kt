@@ -127,6 +127,8 @@ fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
             Text("\"Immer\" blendet sich fuer jeden Screenshot kurz aus, damit die Kreise die Erkennung nicht stoeren. Das kann flackern.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         }
 
+        ExplorePanel()
+
         RunsPanel()
 
         SelfTestPanel()
@@ -228,6 +230,36 @@ private fun RunsPanel() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SoftButton("Teilen (Text)") { dev.flowtap.engine.RunRecorder.share(ctx, r.id, false) }
                 SoftButton("Mit Bildern") { dev.flowtap.engine.RunRecorder.share(ctx, r.id, true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExplorePanel() {
+    val ctx = LocalContext.current
+    val running by dev.flowtap.engine.Explorer.running.collectAsState()
+    val items = remember(running) { dev.flowtap.engine.Explorer.list(ctx).take(3) }
+    Panel(accent = MaterialTheme.colorScheme.tertiary) {
+        Text("Erkunden", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "FlowTap tippt sich selbst durch die Menues deines Spiels, zeigt vorher, was es antippt, und fragt dich nur, wenn es nicht weiterkommt. " +
+                "Starten: Spiel oeffnen > FT-Punkt > 🧭 Erkunden. Danach hier das ZIP teilen.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (running) SoftButton("Erkundung stoppen") { dev.flowtap.engine.Explorer.halt() }
+        items.forEach { e ->
+            Text(
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(e.at)) + "  " + e.summary,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton("ZIP teilen") { dev.flowtap.engine.Explorer.share(ctx, e.id) }
+                SoftButton("Report kopieren") {
+                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Erkundung", dev.flowtap.engine.Explorer.report(ctx, e.id)))
+                    Toast.makeText(ctx, "Report kopiert", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
