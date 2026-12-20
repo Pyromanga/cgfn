@@ -278,6 +278,21 @@ class Overlay(private val svc: FlowAccessibilityService) {
         svc.disableSelf()
     }
 
+    private var liveView: LiveView? = null
+
+    private fun showLive() {
+        if (liveView != null || Store.liveMode.value == 0) return
+        val v = LiveView(svc)
+        val p = fullParams().apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
+        if (runCatching { wm.addView(v, p) }.isSuccess) { liveView = v; dev.flowtap.engine.Live.visible = true }
+    }
+
+    private fun hideLive() {
+        liveView?.let { v -> runCatching { wm.removeView(v) } }
+        liveView = null
+        dev.flowtap.engine.Live.visible = false
+    }
+
     private fun observe() {
         scope.launch { RunLog.lines.collect { logView.text = it.takeLast(5).joinToString("\n") } }
         scope.launch {
@@ -290,6 +305,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 else params.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
                 runCatching { wm.updateViewLayout(container, params) }
                 if (r) setExpanded(false)
+                if (r) showLive() else hideLive()
                 statusView.visibility = if (r && statusView.text.isNotEmpty()) View.VISIBLE else View.GONE
             }
         }

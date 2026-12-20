@@ -81,7 +81,7 @@ fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
                 Chip("Schnell (MediaProjection)", useProj) { Store.setProjection(true) }
             }
             if (useProj) {
-                Text(if (projOn) "Erfassung laeuft." else "Erfassung noch nicht gestartet.", style = MaterialTheme.typography.bodyMedium)
+                Text(if (projOn) "Erfassung laeuft." else "Nicht gestartet. FlowTap nimmt dann automatisch den Bedienungshilfe-Screenshot, es ist keine Freigabe noetig.", style = MaterialTheme.typography.bodyMedium)
                 SoftButton(if (projOn) "Erfassung stoppen" else "Erfassung starten") {
                     if (projOn) CaptureService.stop(ctx) else requestProjection()
                 }
@@ -114,6 +114,20 @@ fun StartTab(requestProjection: () -> Unit, openHelp: () -> Unit) {
             Text("Alle Flows, Bausteine und Bilder als eine ZIP-Datei.", style = MaterialTheme.typography.bodyMedium)
             SoftButton("Backup speichern") { backupLauncher.launch("flowtap-backup.zip") }
         }
+
+        Panel {
+            Text("Live-Vorschau", style = MaterialTheme.typography.titleMedium)
+            Text("Zeigt waehrend des Laufs, was als Naechstes passiert: nummerierte Kreise mit Ring, Suchbereiche und Wellen beim Tippen.", style = MaterialTheme.typography.bodyMedium)
+            val lm by Store.liveMode.collectAsState()
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Aus", lm == 0) { Store.setLiveMode(0) }
+                Chip("In den Pausen", lm == 1) { Store.setLiveMode(1) }
+                Chip("Immer", lm == 2) { Store.setLiveMode(2) }
+            }
+            Text("\"Immer\" blendet sich fuer jeden Screenshot kurz aus, damit die Kreise die Erkennung nicht stoeren. Das kann flackern.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        }
+
+        RunsPanel()
 
         SelfTestPanel()
 
@@ -190,6 +204,30 @@ private fun SelfTestPanel() {
             list.forEach { r ->
                 Text((if (r.ok) "✓ " else "✗ ") + r.name + " (" + r.expect + "): " + r.detail, style = MaterialTheme.typography.bodySmall,
                     color = if (r.ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunsPanel() {
+    val ctx = LocalContext.current
+    val running by dev.flowtap.service.Runner.running.collectAsState()
+    val runs = remember(running) { dev.flowtap.engine.RunRecorder.list().take(5) }
+    Panel {
+        Text("Letzte Laeufe", style = MaterialTheme.typography.titleMedium)
+        if (runs.isEmpty()) Text("Noch keiner. Nach jedem Lauf liegt hier ein Protokoll mit Zeitachse und Bildern der Fehlerstellen.", style = MaterialTheme.typography.bodyMedium)
+        runs.forEach { r ->
+            val ok = r.result.startsWith("Fertig") || r.result.startsWith("Beendet")
+            Text(
+                r.title.ifBlank { "Flow" } + "  " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(r.at)),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(r.result.take(90).ifBlank { "-" }, style = MaterialTheme.typography.bodySmall,
+                color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SoftButton("Teilen (Text)") { dev.flowtap.engine.RunRecorder.share(ctx, r.id, false) }
+                SoftButton("Mit Bildern") { dev.flowtap.engine.RunRecorder.share(ctx, r.id, true) }
             }
         }
     }

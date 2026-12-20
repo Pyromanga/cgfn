@@ -1,0 +1,113 @@
+package dev.flowtap.engine
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.core.content.FileProvider
+import dev.flowtap.data.Store
+import dev.flowtap.model.*
+import kotlinx.serialization.encodeToString
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Schreibt zu jedem Lauf ein Protokoll mit Zeitachse und Fehler-Screenshots, damit man es teilen und auswerten kann. */
+object RunRecorder {
+    class Info(val id: String, val title: String, val at: Long, val result: String)
+
+    private lateinit var dir: File
+    private val lines = ArrayList<String>()
+    private var script: Script? = null
+    private var t0 = 0L
+    private var curId = ""
+    private var fails = 0
+    private val compact = kotlinx.serialization.json.Json { encodeDefaults = false; ignoreUnknownKeys = true }
+
+    fun init(ctx: Context) { dir = File(ctx.filesDir, "runs").also { it.mkdirs() } }
+
+    @Synchronized fun begin(s: Script) {
+        lines.clear(); fails = 0
+        script = s; t0 = System.currentTimeMillis()
+        curId = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(t0))
+        File(dir, curId).mkdirs()
+    }
+
+    @Synchronized fun line(text: String) {
+        if (curId.isEmpty()) return
+        val dt = (System.currentTimeMillis() - t0) / 1000.0
+        lines += "+%6.1fs  %s".format(Locale.US, dt, text.replace("\n", " | "))
+        if (lines.size > 1500) lines.removeAt(0)
+    }
+
+    /** Fehlerstelle merken: Zeile plus verkleinerter Screenshot */
+    @Synchronized fun fail(text: String, frame: Bitmap?) {
+        if (curId.isEmpty() || fails >= 6) return
+        fails++
+        line("FEHLER $fails: $text" + if (frame != null) "  [Bild fail_$fails.jpg]" else "")
+        if (frame != null) runCatching {
+            val sc = 720f / frame.width
+            val small = if (sc < 1f) Bitmap.createScaledBitmap(frame, 720, (frame.height * sc).toInt(), true) else frame
+            File(File(dir, curId), "fail_$fails.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        }
+    }
+
+    @Synchronized fun end(result: String) {
+        val s = script ?: return
+        if (curId.isEmpty()) return
+        val d = File(dir, curId)
+        val dur = (System.currentTimeMillis() - t0) / 1000
+        val txt = buildString {
+            appendLine("FlowTap Lauf-Protokoll")
+            appendLine("Flow: ${s.name}  (App: ${s.targetPackage.ifBlank { "-" }})")
+            appendLine("Zeit: ${SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.GERMANY).format(Date(t0))}, Dauer: ${dur}s")
+            appendLine("Ergebnis: $result")
+            appendLine("Fehlerstellen: $fails" + if (fails > 0) " (Bilder fail_1.jpg ...)" else "")
+            appendLine("Geraet: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}, Erfassung: ${if (Store.useProjection.value) "MediaProjection" else "Screenshot"}")
+            appendLine()
+            appendLine("--- Zeitachse ---")
+            lines.forEach { appendLine(it) }
+            appendLine()
+            appendLine("--- Flow (JSON, Standardwerte weggelassen) ---")
+            appendLine(compact.encodeToString(s.copy(updated = 0)))
+        }
+        File(d, "run.txt").writeText(txt)
+        File(d, "result.txt").writeText(result.take(200))
+        curId = ""
+        // nur die letzten 10 Laeufe behalten
+        dir.listFiles { f -> f.isDirectory }.orEmpty().sortedByDescending { it.name }.drop(10).forEach { it.deleteRecursively() }
+    }
+
+    fun list(): List<Info> = dir.listFiles { f -> f.isDirectory && File(f, "run.txt").exists() }.orEmpty()
+        .sortedByDescending { it.name }.map { f ->
+            val text = File(f, "run.txt").readText()
+            val name = text.lineSequence().firstOrNull { it.startsWith("Flow: ") }?.removePrefix("Flow: ")?.substringBefore("  (").orEmpty()
+            val at = runCatching { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).parse(f.name)!!.time }.getOrDefault(0L)
+            Info(f.name, name, at, runCatching { File(f, "result.txt").readText() }.getOrDefault(""))
+        }
+
+    fun text(id: String): String = runCatching { File(File(dir, id), "run.txt").readText() }.getOrDefault("")
+
+    fun share(ctx: Context, id: String, withImages: Boolean) {
+        val d = File(dir, id)
+        val body = "Hier ist das Protokoll eines FlowTap-Laufs. Bitte schau, wo und warum er fehlgeschlagen ist, und sag mir, was ich im Flow aendern soll.\n\n" + text(id)
+        val imgs = if (withImages) d.listFiles { f -> f.name.startsWith("fail_") }.orEmpty().sortedBy { it.name } else emptyList()
+        val i: Intent
+        if (imgs.isEmpty()) {
+            i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+        } else {
+            val share = File(ctx.cacheDir, "share").also { it.deleteRecursively(); it.mkdirs() }
+            val auth = ctx.packageName + ".files"
+            val uris = ArrayList(imgs.map { f -> FileProvider.getUriForFile(ctx, auth, File(share, f.name).also { f.copyTo(it, true) }) })
+            i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/jpeg"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                putExtra(Intent.EXTRA_TEXT, body)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri("", uris[0]).also { cd -> uris.drop(1).forEach { u -> cd.addItem(ClipData.Item(u)) } }
+            }
+        }
+        ctx.startActivity(Intent.createChooser(i, "Lauf teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

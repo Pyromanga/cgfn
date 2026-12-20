@@ -79,7 +79,12 @@ class Engine(
     private suspend fun frame(): Bitmap? {
         val f = frame
         if (f != null && now() - frameAt < 60) return f
-        val n = dev.screenshot()
+        val n = if (Live.visible) {
+            // Vorschau kurz ausblenden, damit ihre Kreise und Texte nicht mit erkannt werden
+            Live.capturing = true
+            delay(45)
+            try { dev.screenshot() } finally { Live.capturing = false }
+        } else dev.screenshot()
         frame = n
         frameAt = now()
         if (n != null) { trackChange(n); Store.saveLastFrame(n) }
@@ -161,7 +166,10 @@ class Engine(
         return (v + r).coerceIn(0f, max - 1)
     }
 
+    private fun failLog(msg: String) { log(msg); RunRecorder.fail(msg, frame) }
+
     private suspend fun tapAt(px: Float, py: Float) {
+        Live.ripple(px / dev.width, py / dev.height)
         dev.tap(jit(px, dev.width.toFloat()), jit(py, dev.height.toFloat()), 40L + Random.nextInt(0, 40))
         invalidate()
     }
@@ -250,9 +258,10 @@ class Engine(
         val t0 = now()
         val end = t0 + timeoutMs
         val me = curStep
+        Live.searchStart = Live.now(); Live.searchEnd = Live.searchStart + timeoutMs; Live.searching = true
         while (true) {
             val h = eval(c)
-            if (h.found || now() >= end) return h
+            if (h.found || now() >= end) { Live.searching = false; return h }
             curStep = me
             status("Warte: ${c.describe()}\nAktuell: ${h.info} - ${(now() - t0) / 1000}s von ${timeoutMs / 1000}s")
             pause(root.pollMs)
@@ -285,18 +294,23 @@ class Engine(
     // ---------- Ausfuehrung ----------
 
     private suspend fun exec(steps: List<Step>) {
-        for (s in steps) {
+        for ((idx, s) in steps.withIndex()) {
             if (!s.enabled) continue
             currentCoroutineContext().ensureActive()
             checkLimits()
             curStep = s
+            Live.queue = Live.build(steps, idx)
             status(s.describe())
             step(s)
             watch()
         }
     }
 
-    private suspend fun post(s: Step) = pause(delayFor(s))
+    private suspend fun post(s: Step) {
+        val d = delayFor(s)
+        Live.waitStart = Live.now(); Live.waitEnd = Live.waitStart + d
+        pause(d)
+    }
 
     private suspend fun step(s: Step) {
         val w = dev.width.toFloat()
@@ -308,12 +322,14 @@ class Engine(
                 post(s)
             }
             StepType.LONG_PRESS -> {
+                Live.ripple(s.x, s.y)
                 dev.tap(jit(s.x * w, w), jit(s.y * h, h), rj(s.holdMs, root.timingJitterPct))
                 invalidate()
                 log("Halten")
                 post(s)
             }
             StepType.SWIPE -> {
+                Live.ripple(s.x, s.y)
                 dev.swipe(jit(s.x * w, w), jit(s.y * h, h), jit(s.x2 * w, w), jit(s.y2 * h, h), rj(s.holdMs, root.timingJitterPct))
                 invalidate()
                 log("Wischen")
@@ -326,7 +342,7 @@ class Engine(
                     log("Bild ${s.cond.template.take(4)} gefunden (${hit.info}) -> Tap")
                     post(s)
                 } else {
-                    log("Nicht gefunden: ${s.cond.describe()} (${hit.info})")
+                    failLog("Nicht gefunden: ${s.cond.describe()} (${hit.info})")
                     if (s.stopOnTimeout) throw StopRequested("Bild nicht gefunden")
                 }
             }

@@ -48,8 +48,17 @@ object Runner {
         val d = FlowAccessibilityService.instance
         if (d == null) { RunLog.add("Bedienungshilfe nicht aktiv"); return }
         stop()
+        val steps0 = steps ?: s.steps
+        val problems = dev.flowtap.engine.Preflight.check(s, steps0)
+        if (problems.isNotEmpty()) {
+            RunLog.add("Nicht gestartet: Der Flow ist unvollstaendig.")
+            problems.take(5).forEach { RunLog.add("• $it") }
+            Speaker.say("Flow unvollstaendig")
+            return
+        }
         job = CoroutineScope(Dispatchers.Default).launch {
             running.value = true
+            dev.flowtap.engine.RunRecorder.begin(s)
             val t0 = SystemClock.uptimeMillis()
             RunLog.add("Start: ${s.name}")
             Notifier.buzz()
@@ -64,7 +73,7 @@ object Runner {
                         left--
                     }
                 }
-                Engine(d, RunLog::add) { id, text ->
+                Engine(d, { m -> dev.flowtap.engine.RunRecorder.line(m); RunLog.add(m) }) { id, text ->
                     currentStepId.value = id
                     status.value = text
                     val t = SystemClock.uptimeMillis()
@@ -77,6 +86,8 @@ object Runner {
             } finally {
                 val last = RunLog.lines.value.lastOrNull().orEmpty()
                 running.value = false
+                dev.flowtap.engine.Live.clear()
+                dev.flowtap.engine.RunRecorder.end(last)
                 currentStepId.value = ""
                 status.value = ""
                 RunLog.add("Beendet")
@@ -142,7 +153,8 @@ class FlowAccessibilityService : AccessibilityService(), Device {
     override val height: Int get() = real().heightPixels
 
     override suspend fun screenshot(): Bitmap? =
-        if (Store.useProjection.value || Build.VERSION.SDK_INT < 30) CaptureService.grab() else accShot()
+        // Schnelle Erfassung nur, wenn sie wirklich laeuft. Sonst automatisch Bedienungshilfe-Screenshot: keine Freigabe noetig.
+        if (Build.VERSION.SDK_INT < 30 || (Store.useProjection.value && CaptureService.active.value)) CaptureService.grab() else accShot()
 
     @RequiresApi(30)
     private suspend fun accShot(): Bitmap? {
