@@ -69,7 +69,7 @@ object HelpData {
         HelpSection("Bedingungen", "Woran FlowTap erkennt, dass etwas auf dem Bildschirm ist.", listOf(
             HelpEntry("Bild", "Vergleicht ein gespeichertes Bild mit dem Bildschirm. Schwelle 0,85 ist ein guter Start. Zu niedrig findet falsche Stellen, zu hoch findet nichts. Mehrere Bilder gehen auch, das beste zaehlt. Der Suchbereich macht es schneller und sicherer."),
             HelpEntry("Pixel", "Farbe an einem Punkt mit Toleranz. Sehr schnell."),
-            HelpEntry("Text", "Texterkennung im Suchbereich. Gross-/Kleinschreibung einstellbar."),
+            HelpEntry("Text", "Texterkennung im Suchbereich. Gross-/Kleinschreibung einstellbar. \"Finden & tippen\" tippt auf die Zeile mit dem Text, nicht auf die Bereichsmitte."),
             HelpEntry("Element", "UI-Element aus der Android-Struktur, per Text, Beschreibung oder View-Id. Funktioniert in normalen Apps, nicht in Spielen."),
             HelpEntry("Variable", "Vergleicht eine Variable mit einer Zahl (=, <, >)."),
             HelpEntry("App", "Prueft, welche App gerade vorne ist."),

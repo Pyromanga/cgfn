@@ -1,15 +1,18 @@
 package dev.flowtap.data
 
 import dev.flowtap.model.Script
+import dev.flowtap.model.Step
 import dev.flowtap.model.newId
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
-/** Fertige Flows fuer bestimmte Spiele. Quelle: Ordner examples/games */
+/** Fertige Flows fuer bestimmte Spiele. Quellen: Ordner examples/games. "modules" werden als Bausteine angelegt, "@Name" in CALL verweist auf sie. */
 object Templates {
     class Tpl(val title: String, val info: String, val json: String)
 
     val all: List<Tpl> = listOf(
-        Tpl(
-            "Metius2: Login",
+        Tpl("Metius2: Login",
             "Anmelden, Kanal verbinden, Charakter starten. Schliesst nebenbei den Benachrichtigungs-Dialog (Abbrechen) und bestaetigt das AFK-Fenster (Ja). Texterkennung, Bildschirm quer.",
             """{
  "name": "Metius2 Login",
@@ -170,11 +173,381 @@ object Templates {
    ]
   }
  ]
-}"""
-        )
+}"""),
+        Tpl("Metius2: Farm-Start",
+            "Schliesst Inventar/Ausruestung/Autojagd, startet die Autojagd. Legt vier Bausteine an: Fenster schliessen, Aufsteigen (im Flow ausgeschaltet), Autojagd starten, Laufen (Beispiel). Feste Tippstellen, Bildschirm quer.",
+            """{
+ "modules": [
+  {
+   "name": "M2 Fenster schliessen",
+   "module": true,
+   "description": "Schliesst Inventar, Ausruestungsfenster und Autojagd-Fenster, falls offen (X oben rechts am Fenster).",
+   "steps": [
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Inventar",
+      "region": {
+       "x": 0.78,
+       "y": 0.1,
+       "w": 0.18,
+       "h": 0.09
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.968,
+       "y": 0.147,
+       "ms": 700,
+       "note": "Inventar schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Inventar offen"
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Ausr",
+      "region": {
+       "x": 0.54,
+       "y": 0.1,
+       "w": 0.18,
+       "h": 0.09
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.71,
+       "y": 0.152,
+       "ms": 700,
+       "note": "Ausruestungsfenster schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Ausruestung offen"
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Autojagd",
+      "region": {
+       "x": 0.25,
+       "y": 0.08,
+       "w": 0.12,
+       "h": 0.08
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.4235,
+       "y": 0.118,
+       "ms": 700,
+       "note": "Autojagd-Fenster schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Autojagd offen"
+    },
+    {
+     "type": "WAIT",
+     "ms": 500
+    }
+   ]
+  },
+  {
+   "name": "M2 Aufsteigen",
+   "module": true,
+   "description": "Tippt den Sattel (Reittier). ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
+   "steps": [
+    {
+     "type": "TAP",
+     "x": 0.617,
+     "y": 0.631,
+     "ms": 1500,
+     "note": "Sattel"
+    }
+   ]
+  },
+  {
+   "name": "M2 Autojagd starten",
+   "module": true,
+   "description": "Menue links oeffnen, Autojagd waehlen, unten auf Starten tippen.",
+   "steps": [
+    {
+     "type": "TAP",
+     "x": 0.075,
+     "y": 0.332,
+     "ms": 900,
+     "note": "Menue links oeffnen (Knopf toggelt!)"
+    },
+    {
+     "type": "TAP",
+     "x": 0.075,
+     "y": 0.427,
+     "ms": 1200,
+     "note": "Autojagd (Bogen-Symbol)"
+    },
+    {
+     "type": "WAIT_COND",
+     "cond": {
+      "type": "TEXT",
+      "text": "Autojagd",
+      "region": {
+       "x": 0.25,
+       "y": 0.08,
+       "w": 0.12,
+       "h": 0.08
+      }
+     },
+     "timeoutMs": 8000,
+     "ms": 400,
+     "note": "Autojagd-Fenster sichtbar"
+    },
+    {
+     "type": "TAP_IMAGE",
+     "cond": {
+      "type": "TEXT",
+      "text": "Starten",
+      "region": {
+       "x": 0.3,
+       "y": 0.93,
+       "w": 0.12,
+       "h": 0.06
+      }
+     },
+     "timeoutMs": 4000,
+     "ms": 900,
+     "note": "Starten (unten, nicht AFK-Farmmodus)"
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Autojagd",
+      "region": {
+       "x": 0.25,
+       "y": 0.08,
+       "w": 0.12,
+       "h": 0.08
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.4235,
+       "y": 0.118,
+       "ms": 600,
+       "note": "Fenster schliessen"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Fenster noch offen"
+    }
+   ]
+  },
+  {
+   "name": "M2 Laufen (Beispiel nach rechts)",
+   "module": true,
+   "description": "Joystick links unten: Wisch von der Mitte nach rechts, 2 s. Richtung im Editor aendern (Ziel-Punkt x2/y2).",
+   "steps": [
+    {
+     "type": "SWIPE",
+     "x": 0.131,
+     "y": 0.729,
+     "x2": 0.19,
+     "y2": 0.729,
+     "holdMs": 2000,
+     "ms": 300,
+     "note": "Joystick nach rechts"
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "name": "Metius2: Farm-Start",
+  "targetPackage": "com.EyaGameStudio.Metius2Global",
+  "description": "Fenster schliessen, (Aufsteigen aus), Autojagd starten.",
+  "steps": [
+   {
+    "type": "CALL",
+    "text": "@M2 Fenster schliessen",
+    "ms": 300
+   },
+   {
+    "type": "CALL",
+    "text": "@M2 Aufsteigen",
+    "ms": 500,
+    "enabled": false,
+    "note": "Einschalten, wenn du abgestiegen bist"
+   },
+   {
+    "type": "CALL",
+    "text": "@M2 Autojagd starten",
+    "ms": 500
+   },
+   {
+    "type": "LOG",
+    "text": "Autojagd gestartet"
+   }
+  ]
+ }
+}"""),
+        Tpl("Metius2: Kampf-Runde",
+            "Prototyp ohne Autojagd: Angriff, warten, zweimal Aufheben, in Schleife mit Pause. Stoppt nach 10 Minuten. Ungetestet.",
+            """{
+ "modules": [
+  {
+   "name": "M2 Fenster schliessen",
+   "module": true,
+   "description": "Schliesst Inventar, Ausruestungsfenster und Autojagd-Fenster, falls offen (X oben rechts am Fenster).",
+   "steps": [
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Inventar",
+      "region": {
+       "x": 0.78,
+       "y": 0.1,
+       "w": 0.18,
+       "h": 0.09
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.968,
+       "y": 0.147,
+       "ms": 700,
+       "note": "Inventar schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Inventar offen"
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Ausr",
+      "region": {
+       "x": 0.54,
+       "y": 0.1,
+       "w": 0.18,
+       "h": 0.09
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.71,
+       "y": 0.152,
+       "ms": 700,
+       "note": "Ausruestungsfenster schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Ausruestung offen"
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "TEXT",
+      "text": "Autojagd",
+      "region": {
+       "x": 0.25,
+       "y": 0.08,
+       "w": 0.12,
+       "h": 0.08
+      }
+     },
+     "body": [
+      {
+       "type": "TAP",
+       "x": 0.4235,
+       "y": 0.118,
+       "ms": 700,
+       "note": "Autojagd-Fenster schliessen (X)"
+      }
+     ],
+     "ms": 300,
+     "note": "Falls Autojagd offen"
+    },
+    {
+     "type": "WAIT",
+     "ms": 500
+    }
+   ]
+  }
+ ],
+ "flow": {
+  "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
+  "targetPackage": "com.EyaGameStudio.Metius2Global",
+  "maxRuntimeSec": 600,
+  "description": "Prototyp: Angriff, kurz warten, Aufheben. Stoppt nach 10 min. Angriff-Knopf zielt auf das naechste Ziel (zu pruefen).",
+  "steps": [
+   {
+    "type": "CALL",
+    "text": "@M2 Fenster schliessen",
+    "ms": 300
+   },
+   {
+    "type": "LOOP",
+    "count": 0,
+    "pauseMs": 1200,
+    "pauseRandMs": 800,
+    "body": [
+     {
+      "type": "TAP",
+      "x": 0.916,
+      "y": 0.791,
+      "ms": 800,
+      "note": "Angriff"
+     },
+     {
+      "type": "WAIT",
+      "ms": 1500,
+      "randMs": 800
+     },
+     {
+      "type": "TAP",
+      "x": 0.692,
+      "y": 0.631,
+      "ms": 500,
+      "note": "Aufheben (Hand)"
+     },
+     {
+      "type": "TAP",
+      "x": 0.692,
+      "y": 0.631,
+      "ms": 500,
+      "note": "Aufheben (Hand)"
+     }
+    ],
+    "note": "Endlos, mit Pause"
+   }
+  ]
+ }
+}""")
     )
 
     fun create(t: Tpl): Script? = runCatching {
-        Store.json.decodeFromString<Script>(t.json).copy(id = newId())
-    }.getOrNull()?.also { Store.save(it); Store.setCurrent(it.id) }
+        val root = Store.json.parseToJsonElement(t.json).jsonObject
+        val mods = (root["modules"]?.jsonArray ?: emptyList()).map { Store.json.decodeFromJsonElement<Script>(it).copy(id = newId(), module = true) }
+        val ids = mods.associate { it.name to it.id }
+        fun fix(l: List<Step>): List<Step> = l.map {
+            it.copy(text = if (it.text.startsWith("@")) ids[it.text.drop(1)] ?: it.text else it.text, body = fix(it.body), elseBody = fix(it.elseBody))
+        }
+        mods.forEach { Store.save(it.copy(steps = fix(it.steps))) }
+        val main = Store.json.decodeFromJsonElement<Script>(root["flow"] ?: root).let { it.copy(id = newId(), steps = fix(it.steps)) }
+        Store.save(main); Store.setCurrent(main.id)
+        main
+    }.getOrNull()
 }

@@ -215,10 +215,15 @@ class Engine(
             }
             CondType.TEXT -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
-                val txt = runCatching { Ocr.read(Vision.crop(f, c.region)) }.getOrDefault("")
+                val res = runCatching { Ocr.recognize(Vision.crop(f, c.region)) }.getOrNull()
+                val txt = res?.text.orEmpty()
                 val ok = txt.contains(c.text, ignoreCase = c.ignoreCase)
                 val r = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
-                Hit(ok, r.exactCenterX(), r.exactCenterY(), txt.replace("\n", " ").take(30))
+                // Tippposition = Mitte der Zeile mit dem Text (sonst Mitte des Bereichs)
+                val bb = res?.textBlocks?.flatMap { it.lines }?.firstOrNull { it.text.contains(c.text, ignoreCase = c.ignoreCase) }?.boundingBox
+                val px = if (ok && bb != null) r.left + bb.exactCenterX() else r.exactCenterX()
+                val py = if (ok && bb != null) r.top + bb.exactCenterY() else r.exactCenterY()
+                Hit(ok, px, py, txt.replace("\n", " ").take(30))
             }
             CondType.VAR -> {
                 val a = getVar(c.varName)
