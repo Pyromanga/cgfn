@@ -457,7 +457,7 @@ class Engine(
                     val rest = snap.toMutableList()
                     val fresh = textLines(s.cond.region).firstOrNull { l ->
                         val t = norm(l.first)
-                        if (t in rest) { rest.remove(t); false } else t.length >= 2 && ignore.none { t.contains(it) }
+                        if (t in rest) { rest.remove(t); false } else t.length >= 3 && t.any { it.isLetter() } && ignore.none { t.contains(it) }
                     }
                     if (fresh == null) { if (n == 0) log("Nichts Neues gefunden"); break }
                     snap = snap + norm(fresh.first)

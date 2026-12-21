@@ -196,6 +196,12 @@ object Store {
 
     // ---------- Templates ----------
 
+    /** Mitgeliefertes Muster-Bild (assets/templates/NAME.png) als eigene Vorlage speichern */
+    fun templateFromAsset(name: String): String? = runCatching {
+        val b = app.assets.open("templates/$name.png").use { BitmapFactory.decodeStream(it) }
+        saveTemplate(b)
+    }.getOrNull()
+
     fun saveTemplate(bmp: Bitmap): String {
         val id = newId()
         File(tplDir, "$id.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

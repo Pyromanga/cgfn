@@ -1,5 +1,6 @@
 package dev.flowtap.data
 
+import dev.flowtap.model.Cond
 import dev.flowtap.model.Script
 import dev.flowtap.model.Step
 import dev.flowtap.model.newId
@@ -399,7 +400,7 @@ object Templates {
  }
 }"""),
         Tpl("Metius2: Kampf-Runde",
-            "Aufsteigen, dann endlos: Kamera drehen bis das Ziel (Wolf) sichtbar ist, Feld-Texte merken, antippen, kaempfen bis die Ziel-Leiste oben leer ist, danach alles neu Aufgetauchte (Beute) antippen und aufheben. Stoppt nach 15 Minuten.",
+            "Aufsteigen, dann endlos: Kamera drehen bis das Ziel (Text Infanterist, anpassbar) sichtbar ist, Feld-Texte merken, antippen, kaempfen bis die Ziel-Leiste oben verschwindet (Bilderkennung), danach alles neu Aufgetauchte (Beute) antippen und aufheben. Stoppt nach 15 Minuten.",
             """{
  "modules": [
   {
@@ -502,7 +503,7 @@ object Templates {
   {
    "name": "M2 Ziel suchen",
    "module": true,
-   "description": "Dreht die Kamera (Wischen oben auf dem Bildschirm), bis der Text 'Wolf' sichtbar ist. Max. 8 Drehungen.",
+   "description": "Dreht die Kamera, bis der Text 'Infanterist' im Feld sichtbar ist (Monstername anpassen). Max. 8 Drehungen.",
    "steps": [
     {
      "type": "LOOP",
@@ -513,7 +514,7 @@ object Templates {
        "type": "IF",
        "cond": {
         "type": "TEXT",
-        "text": "Wolf",
+        "text": "Infanterist",
         "region": {
          "x": 0.12,
          "y": 0.12,
@@ -546,7 +547,7 @@ object Templates {
   {
    "name": "M2 Kampf",
    "module": true,
-   "description": "Greift an und haelt den Angriff, solange in der Ziel-Leiste oben 'Wolf' steht (max. 25 s). Andere Woelfe im Feld zaehlen nicht.",
+   "description": "Schlaegt zu und haelt den Angriff, solange die Ziel-Leiste oben (Rahmen mit Symbol, Name, HP-Balken) zu sehen ist (max. 25 s). Egal welches Monster.",
    "steps": [
     {
      "type": "LONG_PRESS",
@@ -559,18 +560,19 @@ object Templates {
     {
      "type": "WHILE",
      "cond": {
-      "type": "TEXT",
-      "text": "Wolf",
+      "type": "IMAGE",
+      "template": "asset:target_bar",
+      "threshold": 0.8,
       "region": {
-       "x": 0.2,
+       "x": 0.34,
        "y": 0.0,
-       "w": 0.6,
-       "h": 0.2
+       "w": 0.32,
+       "h": 0.17
       }
      },
      "value": 25,
      "ms": 200,
-     "note": "Solange Ziel-Leiste oben 'Wolf' zeigt",
+     "note": "Solange die Ziel-Leiste oben sichtbar ist",
      "body": [
       {
        "type": "LONG_PRESS",
@@ -591,13 +593,13 @@ object Templates {
   {
    "name": "M2 Beute",
    "module": true,
-   "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Beute-Namen), antippen (hinlaufen) und mit der Hand aufheben. Max. 6.",
+   "description": "Alles Neue am Boden seit 'Texte merken' (Yang, Item-Namen) antippen und aufheben. Zahlen, 'Lv'-Schilder und kurze Namen werden ignoriert. Max. 6.",
    "steps": [
     {
      "type": "TAP_NEW",
      "cond": {
       "type": "TEXT",
-      "text": "wolf",
+      "text": "lv",
       "region": {
        "x": 0.12,
        "y": 0.15,
@@ -619,7 +621,7 @@ object Templates {
   "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
   "maxRuntimeSec": 900,
-  "description": "Aufsteigen, dann endlos: Umschauen bis 'Wolf' im Feld sichtbar, Feld-Texte merken, Ziel antippen, kaempfen bis die Ziel-Leiste oben leer ist, neue Beute-Texte antippen und aufheben. Name und Bereiche im Editor anpassen.",
+  "description": "Aufsteigen, dann endlos: Umschauen bis 'Infanterist' im Feld sichtbar, Feld-Texte merken, Ziel antippen, kaempfen bis die Ziel-Leiste oben verschwindet, neue Beute (Yang, Items) antippen und aufheben. Monstername im Editor anpassen.",
   "steps": [
    {
     "type": "CALL",
@@ -647,7 +649,7 @@ object Templates {
       "type": "IF",
       "cond": {
        "type": "TEXT",
-       "text": "Wolf",
+       "text": "Infanterist",
        "region": {
         "x": 0.12,
         "y": 0.15,
@@ -660,7 +662,7 @@ object Templates {
         "type": "SNAP_TEXT",
         "cond": {
          "type": "TEXT",
-         "text": "Wolf",
+         "text": "Infanterist",
          "region": {
           "x": 0.12,
           "y": 0.15,
@@ -674,7 +676,7 @@ object Templates {
         "type": "TAP_IMAGE",
         "cond": {
          "type": "TEXT",
-         "text": "Wolf",
+         "text": "Infanterist",
          "region": {
           "x": 0.12,
           "y": 0.15,
@@ -722,8 +724,13 @@ object Templates {
         val root = Store.json.parseToJsonElement(t.json).jsonObject
         val mods = (root["modules"]?.jsonArray ?: emptyList()).map { Store.json.decodeFromJsonElement<Script>(it).copy(id = newId(), module = true) }
         val ids = mods.associate { it.name to it.id }
+        val assets = HashMap<String, String>()
+        fun cnd(c: Cond): Cond = if (c.template.startsWith("asset:")) {
+            val n = c.template.removePrefix("asset:")
+            c.copy(template = assets.getOrPut(n) { Store.templateFromAsset(n) ?: "" })
+        } else c
         fun fix(l: List<Step>): List<Step> = l.map {
-            it.copy(text = if (it.text.startsWith("@")) ids[it.text.drop(1)] ?: it.text else it.text, body = fix(it.body), elseBody = fix(it.elseBody))
+            it.copy(text = if (it.text.startsWith("@")) ids[it.text.drop(1)] ?: it.text else it.text, cond = cnd(it.cond), body = fix(it.body), elseBody = fix(it.elseBody))
         }
         mods.forEach { Store.save(it.copy(steps = fix(it.steps))) }
         val main = Store.json.decodeFromJsonElement<Script>(root["flow"] ?: root).let { it.copy(id = newId(), steps = fix(it.steps)) }
