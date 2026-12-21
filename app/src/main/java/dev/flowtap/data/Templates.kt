@@ -399,7 +399,7 @@ object Templates {
  }
 }"""),
         Tpl("Metius2: Kampf-Runde",
-            "Aufsteigen, dann Schleife: Ziel per Text antippen (Wolf, anpassbar), Angriff und Aufheben gedrueckt halten. Stoppt nach 10 Minuten.",
+            "Aufsteigen, dann endlos: Kamera drehen bis das Ziel (Text Wolf) sichtbar ist, antippen, angreifen solange es sichtbar ist, Beute (Text Yang) antippen und aufheben. Bausteine: Ziel suchen, Kampf, Beute. Stoppt nach 15 Minuten.",
             """{
  "modules": [
   {
@@ -498,13 +498,154 @@ object Templates {
      "note": "Sattel"
     }
    ]
+  },
+  {
+   "name": "M2 Ziel suchen",
+   "module": true,
+   "description": "Dreht die Kamera (Wischen oben auf dem Bildschirm), bis der Text 'Wolf' sichtbar ist. Max. 8 Drehungen.",
+   "steps": [
+    {
+     "type": "LOOP",
+     "count": 8,
+     "note": "Umschauen",
+     "body": [
+      {
+       "type": "IF",
+       "cond": {
+        "type": "TEXT",
+        "text": "Wolf",
+        "region": {
+         "x": 0.12,
+         "y": 0.12,
+         "w": 0.76,
+         "h": 0.62
+        }
+       },
+       "body": [
+        {
+         "type": "BREAK"
+        }
+       ],
+       "ms": 200,
+       "note": "'Wolf' sichtbar?"
+      },
+      {
+       "type": "SWIPE",
+       "x": 0.4,
+       "y": 0.28,
+       "x2": 0.62,
+       "y2": 0.28,
+       "holdMs": 450,
+       "ms": 700,
+       "note": "Kamera drehen"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "M2 Kampf",
+   "module": true,
+   "description": "Haelt Angriff, solange 'Wolf' im Spielfeld sichtbar ist (max. 25 s).",
+   "steps": [
+    {
+     "type": "WHILE",
+     "cond": {
+      "type": "TEXT",
+      "text": "Wolf",
+      "region": {
+       "x": 0.12,
+       "y": 0.12,
+       "w": 0.76,
+       "h": 0.62
+      }
+     },
+     "value": 25,
+     "ms": 200,
+     "note": "Solange Wolf sichtbar",
+     "body": [
+      {
+       "type": "LONG_PRESS",
+       "x": 0.916,
+       "y": 0.791,
+       "holdMs": 1200,
+       "ms": 400,
+       "note": "Angriff halten"
+      }
+     ]
+    },
+    {
+     "type": "LOG",
+     "text": "Kampf vorbei (Ziel nicht mehr sichtbar oder Zeitlimit)"
+    }
+   ]
+  },
+  {
+   "name": "M2 Beute",
+   "module": true,
+   "description": "Tippt sichtbare Beute (Text 'Yang') an und hebt auf. Max. 4 Stueck. Beutenamen im Text-Schritt erweitern.",
+   "steps": [
+    {
+     "type": "LOOP",
+     "count": 4,
+     "body": [
+      {
+       "type": "IF",
+       "cond": {
+        "type": "TEXT",
+        "text": "Yang",
+        "region": {
+         "x": 0.12,
+         "y": 0.12,
+         "w": 0.76,
+         "h": 0.62
+        }
+       },
+       "body": [
+        {
+         "type": "TAP_IMAGE",
+         "cond": {
+          "type": "TEXT",
+          "text": "Yang",
+          "region": {
+           "x": 0.12,
+           "y": 0.12,
+           "w": 0.76,
+           "h": 0.62
+          }
+         },
+         "timeoutMs": 1500,
+         "value": 0,
+         "ms": 1500,
+         "note": "Beute antippen (hinlaufen)"
+        },
+        {
+         "type": "LONG_PRESS",
+         "x": 0.692,
+         "y": 0.631,
+         "holdMs": 400,
+         "ms": 600,
+         "note": "Aufheben halten"
+        }
+       ],
+       "ms": 200,
+       "note": "Beute sichtbar?",
+       "elseBody": [
+        {
+         "type": "BREAK"
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  ],
  "flow": {
   "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
-  "maxRuntimeSec": 600,
-  "description": "Aufsteigen, dann Schleife: Ziel antippen (Namen im Text-Schritt anpassen, hier Wolf), Angriff gedrueckt halten, Aufheben gedrueckt halten. Stoppt nach 10 min.",
+  "maxRuntimeSec": 900,
+  "description": "Aufsteigen, dann endlos: Umschauen bis 'Wolf' sichtbar, antippen, kaempfen bis weg, Beute aufheben. Monstername im Text-Schritt aendern.",
   "steps": [
    {
     "type": "CALL",
@@ -520,60 +661,69 @@ object Templates {
    {
     "type": "LOOP",
     "count": 0,
-    "pauseMs": 1200,
-    "pauseRandMs": 800,
+    "pauseMs": 600,
+    "note": "Endlos",
     "body": [
      {
-      "type": "TAP_IMAGE",
+      "type": "CALL",
+      "text": "@M2 Ziel suchen",
+      "ms": 200
+     },
+     {
+      "type": "IF",
       "cond": {
        "type": "TEXT",
        "text": "Wolf",
        "region": {
-        "x": 0.15,
-        "y": 0.1,
-        "w": 0.7,
-        "h": 0.65
+        "x": 0.12,
+        "y": 0.12,
+        "w": 0.76,
+        "h": 0.62
        }
       },
-      "timeoutMs": 2500,
-      "value": 70,
-      "ms": 500,
-      "note": "Ziel antippen (Name 'Wolf' im Text anpassen)"
-     },
-     {
-      "type": "LONG_PRESS",
-      "x": 0.916,
-      "y": 0.791,
-      "holdMs": 2500,
-      "ms": 600,
-      "note": "Angriff halten"
-     },
-     {
-      "type": "LONG_PRESS",
-      "x": 0.692,
-      "y": 0.631,
-      "holdMs": 400,
-      "ms": 500,
-      "note": "Aufheben halten"
-     },
-     {
-      "type": "LONG_PRESS",
-      "x": 0.692,
-      "y": 0.631,
-      "holdMs": 400,
-      "ms": 500,
-      "note": "Aufheben halten"
-     },
-     {
-      "type": "LONG_PRESS",
-      "x": 0.692,
-      "y": 0.631,
-      "holdMs": 400,
-      "ms": 500,
-      "note": "Aufheben halten"
+      "body": [
+       {
+        "type": "TAP_IMAGE",
+        "cond": {
+         "type": "TEXT",
+         "text": "Wolf",
+         "region": {
+          "x": 0.12,
+          "y": 0.12,
+          "w": 0.76,
+          "h": 0.62
+         }
+        },
+        "timeoutMs": 2000,
+        "value": 70,
+        "ms": 600,
+        "note": "Ziel antippen"
+       },
+       {
+        "type": "CALL",
+        "text": "@M2 Kampf",
+        "ms": 300
+       },
+       {
+        "type": "CALL",
+        "text": "@M2 Beute",
+        "ms": 300
+       }
+      ],
+      "ms": 200,
+      "note": "Ziel da?",
+      "elseBody": [
+       {
+        "type": "LOG",
+        "text": "Kein Ziel gefunden"
+       },
+       {
+        "type": "WAIT",
+        "ms": 2000
+       }
+      ]
      }
-    ],
-    "note": "Endlos, mit Pause"
+    ]
    }
   ]
  }

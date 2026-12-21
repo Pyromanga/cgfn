@@ -379,9 +379,10 @@ class Engine(
             }
             StepType.WHILE -> {
                 try {
+                    val wEnd = if (s.value > 0) now() + s.value * 1000L else Long.MAX_VALUE
                     while (true) {
                         invalidate()
-                        if (!eval(s.cond).found) break
+                        if (!eval(s.cond).found || now() > wEnd) break
                         exec(s.body)
                         loopPause(s)
                     }
