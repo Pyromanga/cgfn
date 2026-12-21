@@ -399,7 +399,7 @@ object Templates {
  }
 }"""),
         Tpl("Metius2: Kampf-Runde",
-            "Aufsteigen, dann endlos: Kamera drehen bis das Ziel (Text Wolf) sichtbar ist, antippen, angreifen solange es sichtbar ist, Beute (Text Yang) antippen und aufheben. Bausteine: Ziel suchen, Kampf, Beute. Stoppt nach 15 Minuten.",
+            "Aufsteigen, dann endlos: Kamera drehen bis das Ziel (Wolf) sichtbar ist, Feld-Texte merken, antippen, kaempfen bis die Ziel-Leiste oben leer ist, danach alles neu Aufgetauchte (Beute) antippen und aufheben. Stoppt nach 15 Minuten.",
             """{
  "modules": [
   {
@@ -546,23 +546,31 @@ object Templates {
   {
    "name": "M2 Kampf",
    "module": true,
-   "description": "Haelt Angriff, solange 'Wolf' im Spielfeld sichtbar ist (max. 25 s).",
+   "description": "Greift an und haelt den Angriff, solange in der Ziel-Leiste oben 'Wolf' steht (max. 25 s). Andere Woelfe im Feld zaehlen nicht.",
    "steps": [
+    {
+     "type": "LONG_PRESS",
+     "x": 0.916,
+     "y": 0.791,
+     "holdMs": 1200,
+     "ms": 500,
+     "note": "Angriff (erster Schlag)"
+    },
     {
      "type": "WHILE",
      "cond": {
       "type": "TEXT",
       "text": "Wolf",
       "region": {
-       "x": 0.12,
-       "y": 0.12,
-       "w": 0.76,
-       "h": 0.62
+       "x": 0.2,
+       "y": 0.0,
+       "w": 0.6,
+       "h": 0.2
       }
      },
      "value": 25,
      "ms": 200,
-     "note": "Solange Wolf sichtbar",
+     "note": "Solange Ziel-Leiste oben 'Wolf' zeigt",
      "body": [
       {
        "type": "LONG_PRESS",
@@ -576,67 +584,33 @@ object Templates {
     },
     {
      "type": "LOG",
-     "text": "Kampf vorbei (Ziel nicht mehr sichtbar oder Zeitlimit)"
+     "text": "Kampf vorbei (Ziel-Leiste leer oder Zeitlimit)"
     }
    ]
   },
   {
    "name": "M2 Beute",
    "module": true,
-   "description": "Tippt sichtbare Beute (Text 'Yang') an und hebt auf. Max. 4 Stueck. Beutenamen im Text-Schritt erweitern.",
+   "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Beute-Namen), antippen (hinlaufen) und mit der Hand aufheben. Max. 6.",
    "steps": [
     {
-     "type": "LOOP",
-     "count": 4,
-     "body": [
-      {
-       "type": "IF",
-       "cond": {
-        "type": "TEXT",
-        "text": "Yang",
-        "region": {
-         "x": 0.12,
-         "y": 0.12,
-         "w": 0.76,
-         "h": 0.62
-        }
-       },
-       "body": [
-        {
-         "type": "TAP_IMAGE",
-         "cond": {
-          "type": "TEXT",
-          "text": "Yang",
-          "region": {
-           "x": 0.12,
-           "y": 0.12,
-           "w": 0.76,
-           "h": 0.62
-          }
-         },
-         "timeoutMs": 1500,
-         "value": 0,
-         "ms": 1500,
-         "note": "Beute antippen (hinlaufen)"
-        },
-        {
-         "type": "LONG_PRESS",
-         "x": 0.692,
-         "y": 0.631,
-         "holdMs": 400,
-         "ms": 600,
-         "note": "Aufheben halten"
-        }
-       ],
-       "ms": 200,
-       "note": "Beute sichtbar?",
-       "elseBody": [
-        {
-         "type": "BREAK"
-        }
-       ]
+     "type": "TAP_NEW",
+     "cond": {
+      "type": "TEXT",
+      "text": "wolf",
+      "region": {
+       "x": 0.12,
+       "y": 0.15,
+       "w": 0.76,
+       "h": 0.62
       }
-     ]
+     },
+     "x": 0.692,
+     "y": 0.631,
+     "holdMs": 400,
+     "count": 6,
+     "ms": 1800,
+     "note": "Neue Texte = Beute"
     }
    ]
   }
@@ -645,7 +619,7 @@ object Templates {
   "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
   "maxRuntimeSec": 900,
-  "description": "Aufsteigen, dann endlos: Umschauen bis 'Wolf' sichtbar, antippen, kaempfen bis weg, Beute aufheben. Monstername im Text-Schritt aendern.",
+  "description": "Aufsteigen, dann endlos: Umschauen bis 'Wolf' im Feld sichtbar, Feld-Texte merken, Ziel antippen, kaempfen bis die Ziel-Leiste oben leer ist, neue Beute-Texte antippen und aufheben. Name und Bereiche im Editor anpassen.",
   "steps": [
    {
     "type": "CALL",
@@ -676,12 +650,26 @@ object Templates {
        "text": "Wolf",
        "region": {
         "x": 0.12,
-        "y": 0.12,
+        "y": 0.15,
         "w": 0.76,
         "h": 0.62
        }
       },
       "body": [
+       {
+        "type": "SNAP_TEXT",
+        "cond": {
+         "type": "TEXT",
+         "text": "Wolf",
+         "region": {
+          "x": 0.12,
+          "y": 0.15,
+          "w": 0.76,
+          "h": 0.62
+         }
+        },
+        "note": "Vorher: alle Texte im Feld merken"
+       },
        {
         "type": "TAP_IMAGE",
         "cond": {
@@ -689,14 +677,14 @@ object Templates {
          "text": "Wolf",
          "region": {
           "x": 0.12,
-          "y": 0.12,
+          "y": 0.15,
           "w": 0.76,
           "h": 0.62
          }
         },
         "timeoutMs": 2000,
         "value": 70,
-        "ms": 600,
+        "ms": 700,
         "note": "Ziel antippen"
        },
        {

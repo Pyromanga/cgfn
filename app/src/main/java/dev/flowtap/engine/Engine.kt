@@ -76,6 +76,20 @@ class Engine(
 
     // ---------- Grundbausteine ----------
 
+    private var snap: List<String> = emptyList()
+    private fun norm(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
+
+    /** Textzeilen im Bereich mit Mittelpunkt in Bildschirm-Pixeln */
+    private suspend fun textLines(r: Region): List<Pair<String, Pair<Float, Float>>> {
+        val f = frame() ?: return emptyList()
+        val rc = Vision.rect(f, r.x, r.y, r.w, r.h)
+        val res = runCatching { Ocr.recognize(Vision.crop(f, r)) }.getOrNull() ?: return emptyList()
+        return res.textBlocks.flatMap { it.lines }.mapNotNull { ln ->
+            val bb = ln.boundingBox ?: return@mapNotNull null
+            ln.text to Pair(rc.left + bb.exactCenterX(), rc.top + bb.exactCenterY())
+        }
+    }
+
     private suspend fun frame(): Bitmap? {
         val f = frame
         if (f != null && now() - frameAt < 60) return f
@@ -428,6 +442,33 @@ class Engine(
                     val txt = runCatching { Ocr.read(Vision.crop(f, s.cond.region)) }.getOrDefault("")
                     val n = txt.filter { it.isDigit() }.toIntOrNull()
                     if (n != null) { setVar(s.name, n); log("${s.name} = $n") } else log("Keine Zahl erkannt (\"${txt.take(20)}\")")
+                }
+            }
+            StepType.SNAP_TEXT -> {
+                invalidate()
+                snap = textLines(s.cond.region).map { norm(it.first) }
+                log("Texte gemerkt: ${snap.size}")
+            }
+            StepType.TAP_NEW -> {
+                val ignore = s.cond.text.lowercase().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                var n = 0
+                while (n < s.count.coerceAtLeast(1)) {
+                    invalidate()
+                    val rest = snap.toMutableList()
+                    val fresh = textLines(s.cond.region).firstOrNull { l ->
+                        val t = norm(l.first)
+                        if (t in rest) { rest.remove(t); false } else t.length >= 2 && ignore.none { t.contains(it) }
+                    }
+                    if (fresh == null) { if (n == 0) log("Nichts Neues gefunden"); break }
+                    snap = snap + norm(fresh.first)
+                    log("Neu: \"${fresh.first.take(24)}\" -> hin und aufheben")
+                    tapAt(fresh.second.first, fresh.second.second)
+                    pause(s.ms)
+                    Live.ripple(s.x, s.y)
+                    dev.tap(s.x * w, s.y * h, s.holdMs)
+                    invalidate()
+                    pause(500)
+                    n++
                 }
             }
             StepType.TYPE_TEXT -> {

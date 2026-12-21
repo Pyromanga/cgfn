@@ -56,7 +56,8 @@ private fun RepickSection(s: Step, save: () -> Unit) {
     val opts: List<Pair<String, PendingKind>> = when (s.type) {
         StepType.TAP, StepType.LONG_PRESS, StepType.PINCH -> listOf("Punkt neu setzen" to PendingKind.POINT)
         StepType.SWIPE -> listOf("Wisch-Linie neu ziehen" to PendingKind.SWIPE)
-        StepType.OCR_TO_VAR -> listOf("Bereich neu ziehen" to PendingKind.AREA)
+        StepType.OCR_TO_VAR, StepType.SNAP_TEXT -> listOf("Bereich neu ziehen" to PendingKind.AREA)
+        StepType.TAP_NEW -> listOf("Aufheben-Knopf neu setzen" to PendingKind.POINT, "Bereich neu ziehen" to PendingKind.AREA)
         StepType.TAP_IMAGE, StepType.WAIT_COND, StepType.IF, StepType.WHILE, StepType.ENSURE -> condOpts(s.cond)
         else -> emptyList()
     }
@@ -148,6 +149,12 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                     StepType.OCR_TO_VAR -> {
                         TextF("Variablenname", s.name, { upd(s.copy(name = it)) }, Modifier.fillMaxWidth())
                         RegionEditor(s.cond.region) { upd(s.copy(cond = s.cond.copy(region = it))) }
+                    }
+                    StepType.SNAP_TEXT -> RegionEditor(s.cond.region) { upd(s.copy(cond = s.cond.copy(region = it))) }
+                    StepType.TAP_NEW -> {
+                        RegionEditor(s.cond.region) { upd(s.copy(cond = s.cond.copy(region = it))) }
+                        TextF("Ignorieren (Woerter, Komma)", s.cond.text, { upd(s.copy(cond = s.cond.copy(text = it))) }, Modifier.fillMaxWidth())
+                        NumField("Max. Treffer", s.count.toLong(), { upd(s.copy(count = it.toInt().coerceIn(1, 20))) }, Modifier.fillMaxWidth())
                     }
                     StepType.CALL -> {
                         Text("Baustein / Script waehlen:")
