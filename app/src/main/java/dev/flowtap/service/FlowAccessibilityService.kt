@@ -202,6 +202,18 @@ class FlowAccessibilityService : AccessibilityService(), Device {
         )
     }
 
+    override suspend fun combo(hx: Float, hy: Float, totalMs: Long, tx: Float, ty: Float, taps: Int) {
+        val b = GestureDescription.Builder()
+        val total = totalMs.coerceIn(200, 8000)
+        if (hx >= 0f) b.addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(hx, hy) }, 0, total))
+        val n = taps.coerceIn(1, if (hx >= 0f) 18 else 19)
+        val gap = (total - 150) / n
+        for (i in 0 until n) {
+            b.addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(tx, ty) }, 80 + i * gap, 60))
+        }
+        dispatch(b.build())
+    }
+
     override fun findNode(text: String, viewId: String): NodeHit? {
         val root = rootInActiveWindow ?: return null
         var list: List<AccessibilityNodeInfo> = emptyList()

@@ -175,6 +175,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
             addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }, btn("🧭 Erkunden") { startExplore() }))
+            addView(row(btn("📤 Letzten Lauf teilen") { if (!dev.flowtap.engine.RunRecorder.shareLatestZip(svc.applicationContext)) RunLog.add("Noch kein Lauf gespeichert") }))
             addView(logView)
         }
 

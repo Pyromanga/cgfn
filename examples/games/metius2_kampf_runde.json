@@ -144,18 +144,10 @@
   {
    "name": "M2 Kampf",
    "module": true,
-   "description": "Schlaegt zu und haelt den Angriff, solange die Ziel-Leiste oben (Rahmen mit Symbol, Name, HP-Balken) zu sehen ist (max. 25 s). Egal welches Monster.",
+   "description": "Wenn ein Ziel gewaehlt ist (Ziel-Leiste oben): Angriff gedrueckt halten UND gleichzeitig schnell Aufheben tippen. Tippt das Ziel erneut an, falls es wegrennt. Max. 40 s.",
    "steps": [
     {
-     "type": "LONG_PRESS",
-     "x": 0.916,
-     "y": 0.791,
-     "holdMs": 1200,
-     "ms": 500,
-     "note": "Angriff (erster Schlag)"
-    },
-    {
-     "type": "WHILE",
+     "type": "WAIT_COND",
      "cond": {
       "type": "IMAGE",
       "template": "asset:target_bar",
@@ -167,31 +159,120 @@
        "h": 0.17
       }
      },
-     "value": 25,
-     "ms": 200,
-     "note": "Solange die Ziel-Leiste oben sichtbar ist",
-     "body": [
-      {
-       "type": "LONG_PRESS",
-       "x": 0.916,
-       "y": 0.791,
-       "holdMs": 1200,
-       "ms": 400,
-       "note": "Angriff halten"
-      }
-     ]
+     "timeoutMs": 2500,
+     "ms": 100,
+     "note": "Ziel gewaehlt? (Leiste oben)"
     },
     {
-     "type": "LOG",
-     "text": "Kampf vorbei (Ziel-Leiste leer oder Zeitlimit)"
+     "type": "IF",
+     "cond": {
+      "type": "IMAGE",
+      "template": "asset:target_bar",
+      "threshold": 0.8,
+      "region": {
+       "x": 0.34,
+       "y": 0.0,
+       "w": 0.32,
+       "h": 0.17
+      }
+     },
+     "body": [
+      {
+       "type": "WHILE",
+       "cond": {
+        "type": "IMAGE",
+        "template": "asset:target_bar",
+        "threshold": 0.8,
+        "region": {
+         "x": 0.34,
+         "y": 0.0,
+         "w": 0.32,
+         "h": 0.17
+        }
+       },
+       "value": 40,
+       "ms": 100,
+       "note": "Solange Ziel-Leiste sichtbar",
+       "body": [
+        {
+         "type": "IF",
+         "cond": {
+          "type": "TEXT",
+          "text": "Infanterist",
+          "region": {
+           "x": 0.12,
+           "y": 0.15,
+           "w": 0.76,
+           "h": 0.62
+          }
+         },
+         "body": [
+          {
+           "type": "TAP_IMAGE",
+           "cond": {
+            "type": "TEXT",
+            "text": "Infanterist",
+            "region": {
+             "x": 0.12,
+             "y": 0.15,
+             "w": 0.76,
+             "h": 0.62
+            }
+           },
+           "timeoutMs": 300,
+           "value": 70,
+           "ms": 150,
+           "note": "Ziel nachziehen (Gegner rennt weg)"
+          }
+         ],
+         "ms": 150,
+         "note": "Name sichtbar? dann nachtippen"
+        },
+        {
+         "type": "COMBO",
+         "x": 0.916,
+         "y": 0.791,
+         "x2": 0.692,
+         "y2": 0.631,
+         "holdMs": 2500,
+         "count": 6,
+         "ms": 100,
+         "note": "Schlagen + Aufheben gleichzeitig"
+        }
+       ]
+      },
+      {
+       "type": "LOG",
+       "text": "Kampf vorbei"
+      }
+     ],
+     "ms": 150,
+     "note": "Ziel-Leiste da?",
+     "elseBody": [
+      {
+       "type": "LOG",
+       "text": "Kein Ziel gewaehlt - neu suchen"
+      }
+     ]
     }
    ]
   },
   {
    "name": "M2 Beute",
    "module": true,
-   "description": "Alles Neue am Boden seit 'Texte merken' (Yang, Item-Namen) antippen und aufheben. Zahlen, 'Lv'-Schilder und kurze Namen werden ignoriert. Max. 6.",
+   "description": "Erst schnell am Fuss aufheben (10 Tipps in 2,5 s), dann alles Neue am Boden seit 'Texte merken' anlaufen und aufheben (je 6 schnelle Tipps). Max. 6.",
    "steps": [
+    {
+     "type": "COMBO",
+     "x": -1.0,
+     "y": 0.791,
+     "x2": 0.692,
+     "y2": 0.631,
+     "holdMs": 2500,
+     "count": 10,
+     "ms": 100,
+     "note": "Schnell aufheben (Umgebung)"
+    },
     {
      "type": "TAP_NEW",
      "cond": {
@@ -206,10 +287,10 @@
      },
      "x": 0.692,
      "y": 0.631,
-     "holdMs": 400,
+     "value": 6,
      "count": 6,
-     "ms": 1800,
-     "note": "Neue Texte = Beute"
+     "ms": 900,
+     "note": "Neue Texte = Beute: hinlaufen + schnell aufheben"
     }
    ]
   }

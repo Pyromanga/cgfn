@@ -55,6 +55,7 @@ private fun RepickSection(s: Step, save: () -> Unit) {
     val sid = LocalScriptId.current
     val opts: List<Pair<String, PendingKind>> = when (s.type) {
         StepType.TAP, StepType.LONG_PRESS, StepType.PINCH -> listOf("Punkt neu setzen" to PendingKind.POINT)
+        StepType.COMBO -> listOf("Halte-Punkt neu setzen" to PendingKind.POINT)
         StepType.SWIPE -> listOf("Wisch-Linie neu ziehen" to PendingKind.SWIPE)
         StepType.OCR_TO_VAR, StepType.SNAP_TEXT -> listOf("Bereich neu ziehen" to PendingKind.AREA)
         StepType.TAP_NEW -> listOf("Aufheben-Knopf neu setzen" to PendingKind.POINT, "Bereich neu ziehen" to PendingKind.AREA)
@@ -106,6 +107,13 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                 when (s.type) {
                     StepType.TAP -> {
                         PosFields("X %", "Y %", s.x, s.y, { upd(s.copy(x = it)) }, { upd(s.copy(y = it)) })
+                        PostDelay(s, upd)
+                    }
+                    StepType.COMBO -> {
+                        PosFields("Halten X % (-1 = nicht halten)", "Halten Y %", s.x, s.y, { upd(s.copy(x = it)) }, { upd(s.copy(y = it)) })
+                        PosFields("Tippen X %", "Tippen Y %", s.x2, s.y2, { upd(s.copy(x2 = it)) }, { upd(s.copy(y2 = it)) })
+                        NumField("Dauer gesamt (ms)", s.holdMs, { upd(s.copy(holdMs = it)) }, Modifier.fillMaxWidth())
+                        NumField("Anzahl Tipps", s.count.toLong(), { upd(s.copy(count = it.toInt().coerceIn(1, 19))) }, Modifier.fillMaxWidth())
                         PostDelay(s, upd)
                     }
                     StepType.LONG_PRESS -> {

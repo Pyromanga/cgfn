@@ -89,6 +89,27 @@ object RunRecorder {
 
     fun text(id: String): String = runCatching { File(File(dir, id), "run.txt").readText() }.getOrDefault("")
 
+    /** Neuester Lauf als ZIP (Protokoll + Fehlerbilder) in einem Rutsch teilen */
+    fun shareLatestZip(ctx: Context): Boolean {
+        val id = list().firstOrNull()?.id ?: return false
+        val d = File(dir, id)
+        val share = File(ctx.cacheDir, "share").also { it.mkdirs() }
+        val out = File(share, "flowtap_lauf_$id.zip")
+        java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { z ->
+            d.listFiles().orEmpty().filter { it.isFile }.forEach { f ->
+                z.putNextEntry(java.util.zip.ZipEntry(f.name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
+            }
+        }
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", out)
+        val i = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"; putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, "FlowTap-Lauf. Bitte run.txt lesen: Zeitachse, Fehlerstellen, Flow.")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(i, "Lauf teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
     fun share(ctx: Context, id: String, withImages: Boolean) {
         val d = File(dir, id)
         val body = "Hier ist das Protokoll eines FlowTap-Laufs. Bitte schau, wo und warum er fehlgeschlagen ist, und sag mir, was ich im Flow aendern soll.\n\n" + text(id)

@@ -73,6 +73,7 @@ enum class StepType(val label: String, val hint: String) {
     PINCH("Zoomen (Pinch)", "Zwei Finger auseinander oder zusammen"),
     LOG("Log-Nachricht", "Text, {variable} wird ersetzt"),
     STOP("Script beenden", ""),
+    COMBO("Halten + schnell tippen", "Ein Finger haelt (z.B. Angriff), ein zweiter tippt mehrfach (z.B. Aufheben) - gleichzeitig"),
     SNAP_TEXT("Texte merken", "Merkt alle Texte im Bereich (z.B. vor dem Kampf)"),
     TAP_NEW("Neues antippen", "Tippt Texte, die seit \"Texte merken\" neu aufgetaucht sind (z.B. Beute), und hebt auf")
 }
@@ -156,6 +157,7 @@ fun defaultStep(t: StepType): Step = when (t) {
     StepType.SWIPE -> Step(type = t, x = 0.5f, y = 0.7f, x2 = 0.5f, y2 = 0.3f, holdMs = 350, ms = 400)
     StepType.LONG_PRESS -> Step(type = t, holdMs = 800, ms = 400)
     StepType.PINCH -> Step(type = t, x = 0.5f, y = 0.5f, x2 = 0.05f, y2 = 0.3f, holdMs = 500, ms = 400)
+    StepType.COMBO -> Step(type = t, x = 0.5f, y = 0.5f, x2 = 0.5f, y2 = 0.5f, holdMs = 2500, count = 6, ms = 200)
     StepType.SNAP_TEXT -> Step(type = t, cond = Cond(type = CondType.TEXT))
     StepType.TAP_NEW -> Step(type = t, x = 0.5f, y = 0.5f, holdMs = 400, count = 4, ms = 1500, cond = Cond(type = CondType.TEXT))
     else -> Step(type = t, ms = 400)
@@ -208,6 +210,7 @@ fun Step.describeCore(): String = when (type) {
     StepType.TYPE_TEXT -> "Text eingeben: \"$text\""
     StepType.PINCH -> "Zoomen (${pct(x)}%, ${pct(y)}%) ${pct(x2)}% -> ${pct(y2)}%"
     StepType.STOP -> "Script beenden"
+    StepType.COMBO -> (if (x >= 0f) "Halten (${pct(x)}%, ${pct(y)}%) + " else "") + "${count}x tippen (${pct(x2)}%, ${pct(y2)}%) in ${holdMs}ms"
     StepType.SNAP_TEXT -> "Texte merken" + if (cond.region.isFull) "" else " [Bereich]"
     StepType.TAP_NEW -> "Neues antippen (max ${count}x), danach Aufheben-Knopf (${pct(x)}%, ${pct(y)}%)" + if (cond.text.isNotBlank()) ", ignoriere: ${cond.text}" else ""
 }

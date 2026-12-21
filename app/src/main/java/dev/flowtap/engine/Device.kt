@@ -21,4 +21,6 @@ interface Device {
     fun nodeAt(x: Float, y: Float): NodeHit?
     suspend fun pinch(cx: Float, cy: Float, r1: Float, r2: Float, durMs: Long)
     fun typeText(text: String): Boolean
+    /** Ein Finger haelt (hx<0 = kein Halten) waehrend ein zweiter in gleichmaessigem Abstand `taps` mal tippt - zusammen in einer Geste */
+    suspend fun combo(hx: Float, hy: Float, totalMs: Long, tx: Float, ty: Float, taps: Int)
 }

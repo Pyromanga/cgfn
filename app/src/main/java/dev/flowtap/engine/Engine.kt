@@ -347,6 +347,14 @@ class Engine(
                 log("Halten")
                 post(s)
             }
+            StepType.COMBO -> {
+                if (s.x >= 0f) Live.ripple(s.x, s.y)
+                Live.ripple(s.x2, s.y2)
+                dev.combo(if (s.x >= 0f) s.x * w else -1f, s.y * h, s.holdMs, s.x2 * w, s.y2 * h, s.count)
+                invalidate()
+                log("Halten + ${s.count}x tippen")
+                post(s)
+            }
             StepType.SWIPE -> {
                 Live.ripple(s.x, s.y)
                 dev.swipe(jit(s.x * w, w), jit(s.y * h, h), jit(s.x2 * w, w), jit(s.y2 * h, h), rj(s.holdMs, root.timingJitterPct))
@@ -465,9 +473,10 @@ class Engine(
                     tapAt(fresh.second.first, fresh.second.second)
                     pause(s.ms)
                     Live.ripple(s.x, s.y)
-                    dev.tap(s.x * w, s.y * h, s.holdMs)
+                    // schnell mehrfach Aufheben (Standard 6x in ca. 1,7 s), ohne zu warten
+                    val k = if (s.value > 0) s.value else 6
+                    dev.combo(-1f, 0f, k * 280L + 150, s.x * w, s.y * h, k)
                     invalidate()
-                    pause(500)
                     n++
                 }
             }

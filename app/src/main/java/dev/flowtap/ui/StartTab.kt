@@ -218,6 +218,7 @@ private fun RunsPanel() {
     val runs = remember(running) { dev.flowtap.engine.RunRecorder.list().take(5) }
     Panel {
         Text("Letzte Laeufe", style = MaterialTheme.typography.titleMedium)
+        if (runs.isNotEmpty()) SoftButton("Letzten Lauf als ZIP teilen") { dev.flowtap.engine.RunRecorder.shareLatestZip(ctx) }
         if (runs.isEmpty()) Text("Noch keiner. Nach jedem Lauf liegt hier ein Protokoll mit Zeitachse und Bildern der Fehlerstellen.", style = MaterialTheme.typography.bodyMedium)
         runs.forEach { r ->
             val ok = r.result.startsWith("Fertig") || r.result.startsWith("Beendet")
