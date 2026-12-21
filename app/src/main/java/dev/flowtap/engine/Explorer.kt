@@ -114,11 +114,21 @@ object Explorer {
     @Volatile var symbolsOn = true
 
     private var job: Job? = null
+    @Volatile var retreat = false
+    /** Wie tief es hinter Menues gehen darf: 1 = nur Startbildschirm, 2 = ein Menue tief (Standard) */
+    @Volatile var maxDepth = 2
+
+    /** Vom Nutzer mit "Nie" gesperrte Beschriftungen - gelten ueberall und bleiben gespeichert */
+    val tabu: MutableSet<String> = HashSet()
+    private fun tabuFile(ctx: Context) = File(root(ctx), "tabu.txt")
+    fun loadTabu(ctx: Context) { tabu.clear(); runCatching { tabuFile(ctx).readLines().filter { it.isNotBlank() }.forEach { tabu += it } } }
+    fun addTabu(ctx: Context, label: String) { val n = norm(label); if (n.isNotBlank() && tabu.add(n)) runCatching { tabuFile(ctx).appendText(n + "\n") } }
     private var uiRef: Ui? = null
 
     fun start(ctx: Context, dev: Device, ui: Ui, tree: () -> List<TreeNode>, pkg: String) {
         if (running.value) return
-        skip = false; never = false; teach = false; pause = false; stop = false
+        skip = false; never = false; teach = false; pause = false; stop = false; retreat = false
+        loadTabu(ctx)
         running.value = true
         uiRef = ui
         Live.force = true
@@ -188,7 +198,7 @@ object Explorer {
         "kauf", "buy", "purchase", "bezahl", "shop", "store", "premium", "vip", "abo", "spende", "donat",
         "loesch", "lösch", "delete", "entfern", "abmeld", "logout", "ausloggen", "beenden", "verlassen", "exit", "quit",
         "zurücksetzen", "zuruecksetzen", "reset", "konto", "account", "werbung", "video ansehen", "watch",
-        "verkauf", "sell", "zerst", "destroy", "zerleg", "verbessern", "upgrade", "aufwert", "€", "\$"
+        "datenschutz", "passwort", "password", "privacy", "wiki", "freund", "einladen", "support", "kundendienst", "charakter ändern", "charakter aendern", "retten", "sprache", "language", "bedingungen", "verkauf", "sell", "zerst", "destroy", "zerleg", "verbessern", "upgrade", "aufwert", "€", "\$"
     )
     private val CLOSE = setOf("x", "✕", "×", "✖", "schließen", "schliessen", "close", "zurück", "zurueck", "back", "abbrechen", "cancel", "nein", "no", "nicht jetzt", "später", "spaeter")
     private val CONFIRM = setOf("ja", "nein", "yes", "no", "abbrechen", "cancel", "bestätigen", "bestaetigen", "ok")
@@ -294,7 +304,7 @@ object Explorer {
         fun mk(label: String, cx: Float, cy: Float, w: Float, h: Float, src: String): Cand {
             val key = "${norm(label).take(14)}@${(cx * 25).toInt()},${(cy * 25).toInt()}"
             val st = when {
-                isDangerLabel(label) -> "gemieden"
+                isDangerLabel(label) || norm(label) in tabu -> "gemieden"
                 isClose(label) -> "schliessen"
                 else -> "offen"
             }
@@ -366,11 +376,17 @@ object Explorer {
 
         // ----- Entscheiden -----
 
+        fun isDeadEnd(s: Scr): Boolean {
+            val t = s.texts.joinToString(" ").lowercase()
+            return listOf("datenschutz", "passwort", "password", "privacy", "konto", "support").any { t.contains(it) } && path.size > 1
+        }
+
         fun nextCand(s: Scr): Cand? {
+            if (path.size > maxDepth || isDeadEnd(s)) return null
             if (isDanger(s)) return s.cands.firstOrNull { (it.state == "schliessen" || it.state == "offen") && isClose(it.label) }
             val done = s.cands.count { it.state == "wirkt" || it.state == "ohne Wirkung" }
-            if (done >= 14) return null
-            return s.cands.firstOrNull { it.state == "offen" }
+            if (done >= (if (path.size > 1) 5 else 14)) return null
+            return s.cands.firstOrNull { it.state == "offen" && norm(it.label) !in tabu }
         }
 
         suspend fun announce(c: Cand): String {
@@ -384,6 +400,7 @@ object Explorer {
                 if (never) { never = false; return "never" }
                 if (teach) return "teach"
                 if (pause) return "pause"
+                if (retreat) { retreat = false; return "retreat" }
                 delay(50)
             }
             return "go"
@@ -528,6 +545,7 @@ object Explorer {
                     cur = register(b, null).first
                     fixPath(cur); continue
                 }
+                if (retreat) { retreat = false; if (path.size > 1) { val r = goBack(cur, path[path.size - 2]) ?: break; cur = r; fixPath(r) } else { dev.back(); delay(1200) }; continue }
                 val c = nextCand(cur)
                 if (c == null) {
                     if (path.size <= 1) break
@@ -537,8 +555,12 @@ object Explorer {
                 when (announce(c)) {
                     "stop" -> break
                     "skip" -> { c.state = "uebersprungen"; continue }
-                    "never" -> { c.state = "tabu"; log("Tabu: \"${c.label}\""); continue }
+                    "never" -> { c.state = "tabu"; addTabu(ctx, c.label); log("Tabu (ueberall): \"${c.label}\""); continue }
                     "pause" -> continue
+                    "retreat" -> {
+                        if (path.size > 1) { val r = goBack(cur, path[path.size - 2]) ?: break; cur = r; fixPath(r) } else { dev.back(); delay(1200) }
+                        continue
+                    }
                     "teach" -> {
                         teach = false; Live.queue = emptyList()
                         val p = ui.pickPoint("Tippe auf das, was ich ausprobieren soll") ?: continue

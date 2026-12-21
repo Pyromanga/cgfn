@@ -63,7 +63,8 @@ class ExploreBar(private val svc: FlowAccessibilityService) : Explorer.Ui {
         ctrl = LinearLayout(svc).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(btn("⏭ Skip") { Explorer.skip = true })
-            addView(btn("🚫 Nie", 0xFF8E3B3B.toInt()) { Explorer.never = true })
+            addView(btn("🚫 Nie (überall)", 0xFF8E3B3B.toInt()) { Explorer.never = true })
+            addView(btn("↩ Zurück", 0xFF1E6B8F.toInt()) { Explorer.retreat = true })
             addView(btn("👆 Zeig", 0xFF4A3F8F.toInt()) { Explorer.teach = true })
             addView(pauseBtn)
             addView(timeBtn)
