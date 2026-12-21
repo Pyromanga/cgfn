@@ -11,6 +11,7 @@ import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import dev.flowtap.data.Store
 import dev.flowtap.model.TreeNode
+import kotlinx.serialization.decodeFromString
 import dev.flowtap.service.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +57,7 @@ object Explorer {
     )
     @Serializable class Scr(
         val id: String, val texts: List<String>, val cands: MutableList<Cand> = ArrayList(),
-        val parent: String = "", var exit: String = ""
+        val parent: String = "", var exit: String = "", var title: String = ""
     )
     @Serializable class Edge(val from: String, val label: String, val x: Float, val y: Float, val to: String)
     @Serializable class Graph(
@@ -64,6 +65,43 @@ object Explorer {
         val screens: List<Scr>, val edges: List<Edge>, val questions: List<String>
     )
     class Info(val id: String, val at: Long, val summary: String)
+
+    /** Vorschlag zum Bestaetigen: ein Element, das beim Tippen etwas bewirkt hat, samt Bild */
+    @Serializable class Sug(val id: String, val name: String, val x: Float, val y: Float, val w: Float, val h: Float, val from: String, val to: String, val src: String)
+
+    fun suggestions(ctx: Context, run: String): List<Sug> = runCatching {
+        Store.json.decodeFromString<List<Sug>>(File(File(root(ctx), run), "suggestions.json").readText())
+    }.getOrDefault(emptyList())
+
+    fun suggestionImage(ctx: Context, run: String, id: String): Bitmap? =
+        BitmapFactory.decodeFile(File(File(root(ctx), run), "elements/$id.png").path)
+
+    private fun decFile(ctx: Context, run: String) = File(File(root(ctx), run), "decisions.txt")
+    fun decisions(ctx: Context, run: String): Map<String, String> = runCatching {
+        decFile(ctx, run).readLines().mapNotNull { l -> l.split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+    }.getOrDefault(emptyMap())
+    fun decide(ctx: Context, run: String, id: String, v: String) { decFile(ctx, run).appendText("$id=$v\n") }
+
+    /** Bestaetigt: Bild speichern, Baustein "Oeffne <Name>" anlegen. Gibt die Baustein-Id zurueck */
+    fun accept(ctx: Context, run: String, s: Sug, name: String): String? {
+        val bmp = suggestionImage(ctx, run, s.id) ?: return null
+        val tid = Store.saveTemplate(bmp)
+        val region = dev.flowtap.model.Region(s.x - s.w * 0.5f, s.y - s.h * 0.5f, s.w * 2f, s.h * 2f).let {
+            val x = it.x.coerceIn(0f, 0.95f); val y = it.y.coerceIn(0f, 0.95f)
+            dev.flowtap.model.Region(x, y, it.w.coerceAtMost(1f - x), it.h.coerceAtMost(1f - y))
+        }
+        val step = dev.flowtap.model.Step(
+            type = dev.flowtap.model.StepType.TAP_IMAGE,
+            cond = dev.flowtap.model.Cond(type = dev.flowtap.model.CondType.IMAGE, template = tid, threshold = 0.8f, region = region),
+            timeoutMs = 3000, ms = 900, note = name
+        )
+        val sc = dev.flowtap.model.Script(
+            name = "Oeffne $name", module = true, steps = listOf(step),
+            description = "Automatisch erkannt: tippt \"$name\" (fuehrt zu ${s.to}). Noch nicht bestaetigt."
+        )
+        Store.save(sc)
+        return sc.id
+    }
 
     val running = MutableStateFlow(false)
     @Volatile var skip = false
@@ -73,7 +111,7 @@ object Explorer {
     @Volatile var stop = false
     @Volatile var countdownMs = 2200L
     /** Knoepfe ohne Text per Kantenerkennung mitprobieren (unsicher, deshalb aus) */
-    @Volatile var symbolsOn = false
+    @Volatile var symbolsOn = true
 
     private var job: Job? = null
     private var uiRef: Ui? = null
@@ -168,6 +206,8 @@ object Explorer {
         val edges = ArrayList<Edge>()
         val timeline = ArrayList<String>()
         val questions = ArrayList<String>()
+        val sugs = ArrayList<Sug>()
+        var lastTitle = ""
         val path = ArrayList<Scr>()
         var actions = 0
         val MAX_ACTIONS = 150
@@ -227,6 +267,7 @@ object Explorer {
 
         suspend fun analyze(b: Bitmap): Pair<List<String>, List<Cand>> {
             val texts = ArrayList<String>(); val out = ArrayList<Cand>()
+            var titleY = 9f; lastTitle = ""
             val res = runCatching { Ocr.recognize(b) }.getOrNull()
             val W = b.width.toFloat(); val H = b.height.toFloat()
             res?.textBlocks?.flatMap { it.lines }?.forEach { ln ->
@@ -234,6 +275,7 @@ object Explorer {
                 val t = ln.text.trim()
                 if (t.isEmpty()) return@forEach
                 if (texts.size < 60) texts += t.take(60)
+                if (bb.exactCenterY() / H < 0.3f && t.count { it.isLetter() } >= 4 && !t.contains("Lv") && bb.exactCenterY() / H < titleY) { titleY = bb.exactCenterY() / H; lastTitle = t.take(30) }
                 if (t.length > 32 || (t.none { it.isLetter() } && !isClose(t))) return@forEach
                 val cx = (bb.exactCenterX() / W).coerceIn(0f, 1f); val cy = (bb.exactCenterY() / H).coerceIn(0f, 1f)
                 out += mk(t, cx, cy, bb.width() / W, bb.height() / H, "text")
@@ -305,7 +347,7 @@ object Explorer {
                 cands.forEach { c -> if (m.cands.none { it.key == c.key }) m.cands += c }
                 return m to false
             }
-            val s = Scr("S${screens.size + 1}", texts, cands.toMutableList(), parent?.id ?: "")
+            val s = Scr("S${screens.size + 1}", texts, cands.toMutableList(), parent?.id ?: "", title = lastTitle)
             screens += s; sigs[s.id] = sg
             runCatching {
                 val sc = 900f / b.width
@@ -358,6 +400,7 @@ object Explorer {
         /** Tippt, misst die Wirkung, haelt Graph und Pfad aktuell. null = Abbruch */
         suspend fun doTap(cur: Scr, c: Cand): Scr? {
             actions++
+            val before = shot()
             tapPoint(c.x, c.y)
             val b = settle() ?: run { c.state = "kein Screenshot"; return cur }
             guardApp()
@@ -368,10 +411,32 @@ object Explorer {
                 return cur
             }
             c.state = "wirkt"; c.to = next.id
+            if (before != null) runCatching { addSuggestion(before, cur, c, next) }
             edges += Edge(cur.id, c.label, c.x, c.y, next.id)
             log("${cur.id}: \"${c.label}\" (%.2f,%.2f) -> ${next.id}${if (isNew) " (neu)" else ""}".format(Locale.US, c.x, c.y))
             if (isNew) path.add(next) else fixPath(next)
             return next
+        }
+
+        /** Bild des getippten Elements ausschneiden und als Vorschlag zum Bestaetigen ablegen */
+        fun addSuggestion(b: Bitmap, from: Scr, c: Cand, to: Scr) {
+            if (sugs.any { it.from == from.id && kotlin.math.abs(it.x - c.x) < 0.03f && kotlin.math.abs(it.y - c.y) < 0.03f }) return
+            val W = b.width; val H = b.height
+            var bw = if (c.w > 0.03f) c.w else 0.075f; var bh = if (c.h > 0.03f) c.h else 0.075f
+            if (c.src == "text" || c.src == "ui") { bw = minOf(c.w + 0.01f, 0.5f); bh = minOf(c.h + 0.01f, 0.2f) }
+            else { val s = maxOf(bw, bh * H / W); bw = s; bh = s * W / H }
+            val l = ((c.x - bw / 2) * W).toInt().coerceIn(0, W - 8); val t = ((c.y - bh / 2) * H).toInt().coerceIn(0, H - 8)
+            val cw = (bw * W).toInt().coerceIn(8, W - l); val ch = (bh * H).toInt().coerceIn(8, H - t)
+            val crop = Bitmap.createBitmap(b, l, t, cw, ch)
+            val id = "E${sugs.size + 1}"
+            File(dir, "elements").mkdirs()
+            File(dir, "elements/$id.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val name = when {
+                c.src == "text" || c.src == "ui" -> c.label
+                to.title.isNotBlank() -> to.title
+                else -> "Symbol ${(c.x * 100).toInt()}-${(c.y * 100).toInt()}"
+            }
+            sugs += Sug(id, name, c.x, c.y, cw / W.toFloat(), ch / H.toFloat(), from.id, to.id, c.src)
         }
 
         suspend fun guardApp() {
@@ -495,6 +560,7 @@ object Explorer {
             val secs = ((System.currentTimeMillis() - t0) / 1000).toInt()
             val dev0 = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}"
             val g = Graph(pkg0, dev0, actions, secs, screens, edges, questions)
+            File(dir, "suggestions.json").writeText(Store.json.encodeToString(sugs.toList()))
             File(dir, "graph.json").writeText(Store.json.encodeToString(g))
             val md = buildString {
                 appendLine("# FlowTap Erkundung $id")
@@ -505,6 +571,7 @@ object Explorer {
                 appendLine("## So liest du das")
                 appendLine("- Koordinaten sind relativ zum Bildschirm: x 0 = links, 1 = rechts; y 0 = oben, 1 = unten.")
                 appendLine("- Zu jedem Screen gibt es screens/Sn.jpg (Original) und screens/Sn_map.jpg (alle Kandidaten mit Nummer; gruen = hat etwas bewirkt, grau = keine Wirkung, rot = bewusst gemieden/tabu, gelb = nicht probiert, blau = Schliessen-Knopf, violett = vom Nutzer gezeigt).")
+                appendLine("- elements/En.png = Bild jedes Elements, das beim Tippen etwas bewirkt hat (suggestions.json: Name, Ort, Ziel-Screen). Der Nutzer bestaetigt sie in der App unter Bibliothek > Vorschlaege.")
                 appendLine("- graph.json enthaelt dasselbe maschinenlesbar. Zustaende: wirkt, ohne Wirkung, gemieden (Gefahrwort wie Kaufen/Loeschen/Beenden), tabu (Nutzer), uebersprungen, schliessen, offen.")
                 appendLine("- Texte stammen aus Texterkennung und koennen Fehler enthalten. \"Symbol\" = Knopf ohne Text, per Kantenerkennung gefunden.")
                 appendLine()

@@ -56,7 +56,7 @@ class ExploreBar(private val svc: FlowAccessibilityService) : Explorer.Ui {
             Explorer.countdownMs = n
             timeBtn.text = "⏱ " + (if (n == 1200L) "1" else if (n == 2200L) "2" else "4") + " s"
         }
-        symBtn = btn("🔣 aus") {
+        symBtn = btn("🔣 an") {
             Explorer.symbolsOn = !Explorer.symbolsOn
             symBtn.text = if (Explorer.symbolsOn) "🔣 an" else "🔣 aus"
         }

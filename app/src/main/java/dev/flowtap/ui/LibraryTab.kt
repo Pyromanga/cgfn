@@ -26,8 +26,9 @@ fun LibraryTab(onOpenAnalysis: (String) -> Unit) {
         TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Analysen") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Bilder") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Vorschlaege") })
         }
-        if (tab == 0) AnalysesList(onOpenAnalysis) else ImagesGrid()
+        when (tab) { 0 -> AnalysesList(onOpenAnalysis); 1 -> ImagesGrid(); else -> SuggestionsList() }
     }
 }
 
