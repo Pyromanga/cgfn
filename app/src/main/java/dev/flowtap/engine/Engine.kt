@@ -365,7 +365,10 @@ class Engine(
             StepType.TAP_IMAGE -> {
                 val hit = poll(s.cond, s.timeoutMs)
                 if (hit.found) {
-                    tapAt(hit.x, hit.y + s.value / 1000f * h)
+                    repeat(s.count.coerceIn(1, 5)) { i ->
+                        if (i > 0) delay(110)
+                        tapAt(hit.x, hit.y + s.value / 1000f * h)
+                    }
                     log("Bild ${s.cond.template.take(4)} gefunden (${hit.info}) -> Tap")
                     post(s)
                 } else {
