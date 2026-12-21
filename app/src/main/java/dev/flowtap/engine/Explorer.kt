@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import org.opencv.android.Utils
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
 import org.opencv.core.Size
@@ -67,7 +68,7 @@ object Explorer {
     class Info(val id: String, val at: Long, val summary: String)
 
     /** Vorschlag zum Bestaetigen: ein Element, das beim Tippen etwas bewirkt hat, samt Bild */
-    @Serializable class Sug(val id: String, val name: String, val x: Float, val y: Float, val w: Float, val h: Float, val from: String, val to: String, val src: String)
+    @Serializable class Sug(val id: String, val name: String, val x: Float, val y: Float, val w: Float, val h: Float, val from: String, val to: String, val src: String, val kind: String = "button")
 
     fun suggestions(ctx: Context, run: String): List<Sug> = runCatching {
         Store.json.decodeFromString<List<Sug>>(File(File(root(ctx), run), "suggestions.json").readText())
@@ -83,21 +84,20 @@ object Explorer {
     fun decide(ctx: Context, run: String, id: String, v: String) { decFile(ctx, run).appendText("$id=$v\n") }
 
     /** Bestaetigt: Bild speichern, Baustein "Oeffne <Name>" anlegen. Gibt die Baustein-Id zurueck */
-    fun accept(ctx: Context, run: String, s: Sug, name: String): String? {
+    fun accept(ctx: Context, run: String, s: Sug, name: String, display: Boolean = false): String? {
         val bmp = suggestionImage(ctx, run, s.id) ?: return null
         val tid = Store.saveTemplate(bmp)
         val region = dev.flowtap.model.Region(s.x - s.w * 0.5f, s.y - s.h * 0.5f, s.w * 2f, s.h * 2f).let {
             val x = it.x.coerceIn(0f, 0.95f); val y = it.y.coerceIn(0f, 0.95f)
             dev.flowtap.model.Region(x, y, it.w.coerceAtMost(1f - x), it.h.coerceAtMost(1f - y))
         }
-        val step = dev.flowtap.model.Step(
-            type = dev.flowtap.model.StepType.TAP_IMAGE,
-            cond = dev.flowtap.model.Cond(type = dev.flowtap.model.CondType.IMAGE, template = tid, threshold = 0.8f, region = region),
-            timeoutMs = 3000, ms = 900, note = name
-        )
+        val cond = dev.flowtap.model.Cond(type = dev.flowtap.model.CondType.IMAGE, template = tid, threshold = 0.8f, region = region)
+        val step = if (display) dev.flowtap.model.Step(type = dev.flowtap.model.StepType.WAIT_COND, cond = cond, timeoutMs = 5000, ms = 200, note = name)
+        else dev.flowtap.model.Step(type = dev.flowtap.model.StepType.TAP_IMAGE, cond = cond, timeoutMs = 3000, ms = 900, note = name)
         val sc = dev.flowtap.model.Script(
-            name = "Oeffne $name", module = true, steps = listOf(step),
-            description = "Automatisch erkannt: tippt \"$name\" (fuehrt zu ${s.to}). Noch nicht bestaetigt."
+            name = (if (display) "Warte auf " else if (s.kind == "hud") "Tippe " else "Oeffne ") + name, module = true, steps = listOf(step),
+            description = if (display) "Automatisch erkannte Anzeige \"$name\": wartet, bis sie sichtbar ist. Noch nicht bestaetigt."
+            else "Automatisch erkannter Knopf \"$name\"${if (s.to.isNotBlank()) " (fuehrt zu ${s.to})" else ""}. Noch nicht bestaetigt."
         )
         Store.save(sc)
         return sc.id
@@ -125,7 +125,7 @@ object Explorer {
     fun addTabu(ctx: Context, label: String) { val n = norm(label); if (n.isNotBlank() && tabu.add(n)) runCatching { tabuFile(ctx).appendText(n + "\n") } }
     private var uiRef: Ui? = null
 
-    fun start(ctx: Context, dev: Device, ui: Ui, tree: () -> List<TreeNode>, pkg: String) {
+    fun start(ctx: Context, dev: Device, ui: Ui, tree: () -> List<TreeNode>, pkg: String, hud: Boolean = false) {
         if (running.value) return
         skip = false; never = false; teach = false; pause = false; stop = false; retreat = false
         loadTabu(ctx)
@@ -134,7 +134,7 @@ object Explorer {
         Live.force = true
         job = CoroutineScope(Dispatchers.Default).launch {
             var s: Session? = null
-            try { s = Session(ctx, dev, ui, tree, pkg); s.run() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { RunLog.add("Erkunden-Fehler: ${e.message}") }
+            try { s = Session(ctx, dev, ui, tree, pkg); if (hud) s.runHud() else s.run() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { RunLog.add("Erkunden-Fehler: ${e.message}") }
             finally {
                 runCatching { s?.finish() }
                 Live.clear(); Live.force = false
@@ -572,6 +572,92 @@ object Explorer {
                 }
                 cur = doTap(cur, c) ?: break
             }
+        }
+
+        // ----- HUD-Scan: Bedienelemente ohne Tippen finden -----
+
+        suspend fun runHud() {
+            for (i in 3 downTo 1) { ui.status("HUD-Scan in $i s - Spiel ohne offene Fenster zeigen"); delay(1000); if (stop) return }
+            val frames = ArrayList<Bitmap>()
+            var full: Bitmap? = null
+            val swipes = listOf(floatArrayOf(0.30f, 0.28f, 0.66f, 0.28f), floatArrayOf(0.66f, 0.30f, 0.30f, 0.30f), floatArrayOf(0.50f, 0.18f, 0.50f, 0.40f))
+            for (i in 0 until 7) {
+                if (stop) return
+                ui.status("HUD-Scan: Bild ${i + 1} von 7 (Kamera wird bewegt)")
+                val b = shot() ?: continue
+                if (full == null) full = b
+                frames += Bitmap.createScaledBitmap(b, 640, (b.height * 640f / b.width).toInt(), true)
+                val sw = swipes[i % 3]
+                ui.setHidden(true); delay(80)
+                dev.swipe(sw[0] * dev.width, sw[1] * dev.height, sw[2] * dev.width, sw[3] * dev.height, 450)
+                ui.setHidden(false); delay(800)
+            }
+            val f0 = full ?: run { log("Kein Screenshot"); return }
+            if (frames.size < 4) { log("Zu wenige Bilder"); return }
+            ui.status("HUD-Scan: Auswertung ...")
+            register(f0, null)
+            val boxes = runCatching { hudBoxes(frames) }.getOrElse { log("Fehler: ${it.message}"); emptyList() }
+            File(dir, "elements").mkdirs()
+            boxes.forEach { r ->
+                val pad = 0.004f
+                val l = ((r[0] - pad) * f0.width).toInt().coerceIn(0, f0.width - 8); val t = ((r[1] - pad) * f0.height).toInt().coerceIn(0, f0.height - 8)
+                val cw = ((r[2] + 2 * pad) * f0.width).toInt().coerceIn(8, f0.width - l); val ch = ((r[3] + 2 * pad) * f0.height).toInt().coerceIn(8, f0.height - t)
+                val crop = Bitmap.createBitmap(f0, l, t, cw, ch)
+                val id = "E${sugs.size + 1}"
+                File(dir, "elements/$id.png").outputStream().use { crop.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val cx = r[0] + r[2] / 2; val cy = r[1] + r[3] / 2
+                val name = "Symbol " + (if (cx < 0.33f) "links" else if (cx > 0.66f) "rechts" else "mitte") + " " + (if (cy < 0.33f) "oben" else if (cy > 0.66f) "unten" else "mitte")
+                sugs += Sug(id, name, cx, cy, cw / f0.width.toFloat(), ch / f0.height.toFloat(), "S1", "", "hud", "hud")
+            }
+            log("HUD-Scan: ${sugs.size} Elemente gefunden")
+        }
+
+        /** Was ueber alle Bilder gleich bleibt (trotz bewegter Kamera), ist Bedienoberflaeche. Gibt relative Boxen x,y,w,h zurueck. */
+        fun hudBoxes(frames: List<Bitmap>): List<FloatArray> {
+            Vision.ensure()
+            val W = 640; val H = frames[0].height; val n = frames.size
+            val px = frames.map { b -> IntArray(W * H).also { b.getPixels(it, 0, W, 0, 0, W, H) } }
+            val st = ByteArray(W * H)
+            val a = IntArray(n); val bb = IntArray(n); val c = IntArray(n)
+            for (p in 0 until W * H) {
+                for (i in 0 until n) { val v = px[i][p]; a[i] = (v shr 16) and 255; bb[i] = (v shr 8) and 255; c[i] = v and 255 }
+                val ma = a.sorted()[n / 2]; val mb = bb.sorted()[n / 2]; val mc = c.sorted()[n / 2]
+                var cnt = 0
+                for (i in 0 until n) if (maxOf(kotlin.math.abs(a[i] - ma), kotlin.math.abs(bb[i] - mb), kotlin.math.abs(c[i] - mc)) <= 18) cnt++
+                if (cnt * 10 >= n * 7) st[p] = 255.toByte()
+            }
+            val base = Mat(H, W, CvType.CV_8UC1); base.put(0, 0, st)
+            fun k(s: Int) = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, Size(s.toDouble(), s.toDouble()))
+            val all = ArrayList<IntArray>()
+            for ((close, er) in listOf(5 to 3, 3 to 5, 1 to 7)) {
+                val m = Mat()
+                Imgproc.morphologyEx(base, m, Imgproc.MORPH_OPEN, k(3))
+                if (close > 1) Imgproc.morphologyEx(m, m, Imgproc.MORPH_CLOSE, k(close))
+                Imgproc.erode(m, m, k(er))
+                val cs = ArrayList<MatOfPoint>()
+                Imgproc.findContours(m, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+                for (ct in cs) {
+                    val r = Imgproc.boundingRect(ct)
+                    val w = r.width + er; val h = r.height + er
+                    if (w.toFloat() / W !in 0.03f..0.2f || h.toFloat() / H !in 0.06f..0.3f || w.toFloat() / h !in 0.55f..1.8f) continue
+                    all += intArrayOf(r.x - er / 2, r.y - er / 2, w, h)
+                }
+                m.release()
+            }
+            base.release()
+            fun inter(p: IntArray, q: IntArray): Int {
+                val x1 = maxOf(p[0], q[0]); val y1 = maxOf(p[1], q[1]); val x2 = minOf(p[0] + p[2], q[0] + q[2]); val y2 = minOf(p[1] + p[3], q[1] + q[3])
+                return maxOf(0, x2 - x1) * maxOf(0, y2 - y1)
+            }
+            val keep = all.filter { p ->
+                all.count { q -> q !== p && inter(p, q) > 0.8f * q[2] * q[3] && q[2] * q[3] < p[2] * p[3] * 0.7f } < 2
+            }
+            val fin = ArrayList<IntArray>()
+            for (p in keep.sortedBy { it[2] * it[3] }) {
+                if (fin.any { q -> inter(p, q) > 0.5f * minOf(p[2] * p[3], q[2] * q[3]) }) continue
+                fin += p
+            }
+            return fin.sortedWith(compareBy({ it[1] / 30 }, { it[0] })).map { floatArrayOf(it[0].toFloat() / W, it[1].toFloat() / H, it[2].toFloat() / W, it[3].toFloat() / H) }
         }
 
         // ----- Ergebnis -----

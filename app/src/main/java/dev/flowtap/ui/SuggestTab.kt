@@ -28,7 +28,7 @@ fun SuggestionsList() {
         Column(Modifier.padding(16.dp)) {
             Panel {
                 Text("Noch keine Vorschlaege", style = MaterialTheme.typography.titleMedium)
-                Text("Starte im Spiel \"🧭 Erkunden\". Alles, was beim Antippen etwas bewirkt, erscheint hier mit Bild. Du sagst nur Ja oder Nein.", style = MaterialTheme.typography.bodyMedium)
+                Text("Starte im Spiel \"🔍 HUD erfassen\" (findet alle Knoepfe und Anzeigen ohne zu tippen) oder \"🧭 Erkunden\". Du sagst nur: Knopf, Anzeige oder Nein.", style = MaterialTheme.typography.bodyMedium)
             }
         }
         return
@@ -37,7 +37,7 @@ fun SuggestionsList() {
     val dec = remember(run) { mutableStateMapOf<String, String>().apply { putAll(Explorer.decisions(ctx, run)) } }
         val open = sugs.filter { dec[it.id] == null || dec[it.id]!!.startsWith("ja:") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Letzte Erkundung: ${open.size} Vorschlaege. Ist das Bild ein sinnvoller Knopf?", style = MaterialTheme.typography.bodyMedium) }
+        item { Text("Letzte Erkundung: ${open.size} Vorschlaege. Knopf, nur Anzeige (z.B. Leben) oder Muell?", style = MaterialTheme.typography.bodyMedium) }
         items(open, key = { it.id }) { s ->
             var name by remember(s.id) { mutableStateOf(s.name) }
             val state = dec[s.id]
@@ -47,19 +47,23 @@ fun SuggestionsList() {
                     Explorer.suggestionImage(ctx, run, s.id)?.let { Image(it.asImageBitmap(), null, Modifier.size(84.dp), contentScale = ContentScale.Fit) }
                     Column(Modifier.weight(1f)) {
                         OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Text("Fuehrt von ${s.from} zu ${s.to}", style = MaterialTheme.typography.labelMedium)
+                        Text(if (s.kind == "hud") "Gefunden im HUD-Scan" else "Fuehrt von ${s.from} zu ${s.to}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (state == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SoftButton("Ja, richtig") {
+                        SoftButton("Ja, Knopf") {
                             val id = Explorer.accept(ctx, run, s, name.ifBlank { s.name })
+                            if (id != null) { Explorer.decide(ctx, run, s.id, "ja:$id"); dec[s.id] = "ja:$id" }
+                        }
+                        SoftButton("Nur Anzeige") {
+                            val id = Explorer.accept(ctx, run, s, name.ifBlank { s.name }, display = true)
                             if (id != null) { Explorer.decide(ctx, run, s.id, "ja:$id"); dec[s.id] = "ja:$id" }
                         }
                         SoftButton("Nein") { Explorer.decide(ctx, run, s.id, "nein"); dec[s.id] = "nein" }
                     }
                 } else if (mid != null) {
-                    Text("Baustein \"Oeffne $name\" angelegt (Flows > Bausteine). Teste ihn: Spiel im Vorgrund, dann Test.", style = MaterialTheme.typography.bodySmall)
+                    Text("Baustein angelegt (Flows > Bausteine). Teste ihn: Spiel im Vordergrund, dann Test.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SoftButton("▶ Testen (3 s)") { Store.get(mid)?.let { Runner.start(it, null, 3000) } }
                         SoftButton("👍 funktioniert") {

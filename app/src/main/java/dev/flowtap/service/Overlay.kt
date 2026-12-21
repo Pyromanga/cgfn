@@ -175,7 +175,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
             addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }, btn("🧭 Erkunden") { startExplore() }))
-            addView(row(btn("📤 Letzten Lauf teilen") { if (!dev.flowtap.engine.RunRecorder.shareLatestZip(svc.applicationContext)) RunLog.add("Noch kein Lauf gespeichert") }))
+            addView(row(btn("🔍 HUD erfassen") { startExplore(true) }, btn("📤 Letzten Lauf teilen") { if (!dev.flowtap.engine.RunRecorder.shareLatestZip(svc.applicationContext)) RunLog.add("Noch kein Lauf gespeichert") }))
             addView(logView)
         }
 
@@ -700,13 +700,13 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     /** Erkunden-Modus: Flyover verschwindet, eine eigene Leiste uebernimmt */
-    private fun startExplore() {
+    private fun startExplore(hud: Boolean = false) {
         if (dev.flowtap.engine.Explorer.running.value) return
         if (Runner.running.value) { RunLog.add("Erst den laufenden Flow stoppen"); return }
         setExpanded(false)
         val bar = ExploreBar(svc)
         bar.show()
-        dev.flowtap.engine.Explorer.start(svc.applicationContext, svc, bar, { svc.dumpTree() }, svc.currentPkg)
+        dev.flowtap.engine.Explorer.start(svc.applicationContext, svc, bar, { svc.dumpTree() }, svc.currentPkg, hud)
     }
 
     private fun addLaunch() {
