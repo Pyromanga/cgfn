@@ -21,6 +21,9 @@ object Live {
     @Volatile var searching = false
     /** true, solange ein Screenshot gemacht wird: die Vorschau blendet sich dann aus, damit sie die Erkennung nicht stoert */
     @Volatile var capturing = false
+        set(v) { field = v; capHook?.invoke(v) }
+    /** Vom Flyover gesetzt: blendet sich waehrend eines Screenshots aus, damit seine Texte nicht miterkannt werden */
+    @Volatile var capHook: ((Boolean) -> Unit)? = null
     /** true, solange die Vorschau auf dem Bildschirm liegt */
     @Volatile var visible = false
     /** true beim Erkunden: Vorschau immer zeigen, unabhaengig von der Einstellung */

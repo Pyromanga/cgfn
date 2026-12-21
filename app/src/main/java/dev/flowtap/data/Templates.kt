@@ -801,7 +801,7 @@ object Templates {
 }""")
         ,
         Tpl("Metius2: Metin-Farm (alle Kanaele)",
-            "Endlos durch Kanal 1 bis 6: Kamera drehen bis ein Metin da ist, doppelt anklicken bis er stirbt, Beute aufheben, naechster Kanal. Ungetestet. Legt Bausteine an (Kanal wechseln, Metin suchen, toeten, Beute).",
+            "Endlos durch Kanal 1 bis 6: Kamera drehen bis ein leuchtender Metin sichtbar ist (Farb-Erkennung), doppelt anklicken bis er stirbt, Beute aufheben, naechster Kanal. Ungetestet. Legt Bausteine an (Kanal wechseln, Metin suchen, toeten, Beute).",
             """{
  "modules": [
   {
@@ -900,13 +900,12 @@ object Templates {
       {
        "type": "IF",
        "cond": {
-        "type": "TEXT",
-        "text": "meti",
+        "type": "GLOW",
         "region": {
-         "x": 0.12,
-         "y": 0.15,
-         "w": 0.76,
-         "h": 0.62
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
         }
        },
        "body": [
@@ -930,13 +929,12 @@ object Templates {
       {
        "type": "IF",
        "cond": {
-        "type": "TEXT",
-        "text": "meti",
+        "type": "GLOW",
         "region": {
-         "x": 0.12,
-         "y": 0.15,
-         "w": 0.76,
-         "h": 0.62
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
         }
        },
        "body": [
@@ -960,13 +958,12 @@ object Templates {
       {
        "type": "IF",
        "cond": {
-        "type": "TEXT",
-        "text": "meti",
+        "type": "GLOW",
         "region": {
-         "x": 0.12,
-         "y": 0.15,
-         "w": 0.76,
-         "h": 0.62
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
         }
        },
        "body": [
@@ -990,13 +987,12 @@ object Templates {
       {
        "type": "IF",
        "cond": {
-        "type": "TEXT",
-        "text": "meti",
+        "type": "GLOW",
         "region": {
-         "x": 0.12,
-         "y": 0.15,
-         "w": 0.76,
-         "h": 0.62
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
         }
        },
        "body": [
@@ -1024,22 +1020,21 @@ object Templates {
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Doppelklick auf den Metin, dann Angriff halten + schnell Aufheben, bis die Ziel-Leiste oben verschwindet (max. 90 s). Tippt den Metin immer wieder doppelt an.",
+   "description": "Doppelklick auf den leuchtenden Metin, dann Angriff halten + schnell Aufheben, bis die Ziel-Leiste oben verschwindet (max. 90 s). Setzt 'gekillt' = 1, wenn er gestorben ist.",
    "steps": [
     {
      "type": "TAP_IMAGE",
      "cond": {
-      "type": "TEXT",
-      "text": "meti",
+      "type": "GLOW",
       "region": {
-       "x": 0.12,
-       "y": 0.15,
-       "w": 0.76,
-       "h": 0.62
+       "x": 0.08,
+       "y": 0.2,
+       "w": 0.84,
+       "h": 0.55
       }
      },
      "timeoutMs": 2000,
-     "value": 80,
+     "value": 0,
      "count": 2,
      "ms": 900,
      "note": "Doppelklick auf den Metin"
@@ -1095,30 +1090,28 @@ object Templates {
         {
          "type": "IF",
          "cond": {
-          "type": "TEXT",
-          "text": "meti",
+          "type": "GLOW",
           "region": {
-           "x": 0.12,
-           "y": 0.15,
-           "w": 0.76,
-           "h": 0.62
+           "x": 0.08,
+           "y": 0.2,
+           "w": 0.84,
+           "h": 0.55
           }
          },
          "body": [
           {
            "type": "TAP_IMAGE",
            "cond": {
-            "type": "TEXT",
-            "text": "meti",
+            "type": "GLOW",
             "region": {
-             "x": 0.12,
-             "y": 0.15,
-             "w": 0.76,
-             "h": 0.62
+             "x": 0.08,
+             "y": 0.2,
+             "w": 0.84,
+             "h": 0.55
             }
            },
            "timeoutMs": 300,
-           "value": 80,
+           "value": 0,
            "count": 2,
            "ms": 200,
            "note": "Doppelklick nachziehen"
@@ -1143,6 +1136,11 @@ object Templates {
       {
        "type": "LOG",
        "text": "Metin tot"
+      },
+      {
+       "type": "SET_VAR",
+       "name": "gekillt",
+       "value": 1
       }
      ],
      "ms": 150,
@@ -1159,41 +1157,8 @@ object Templates {
   {
    "name": "M2 Metin Beute",
    "module": true,
-   "description": "Nach dem Kill: dreimal schnell in der Umgebung aufheben (je 10 Tipps), dann bis zu 4 neue Beute-Schilder anlaufen.",
+   "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts.",
    "steps": [
-    {
-     "type": "COMBO",
-     "x": -1.0,
-     "y": 0.791,
-     "x2": 0.692,
-     "y2": 0.631,
-     "holdMs": 2500,
-     "count": 10,
-     "ms": 100,
-     "note": "Aufheben 1"
-    },
-    {
-     "type": "COMBO",
-     "x": -1.0,
-     "y": 0.791,
-     "x2": 0.692,
-     "y2": 0.631,
-     "holdMs": 2500,
-     "count": 10,
-     "ms": 100,
-     "note": "Aufheben 2"
-    },
-    {
-     "type": "COMBO",
-     "x": -1.0,
-     "y": 0.791,
-     "x2": 0.692,
-     "y2": 0.631,
-     "holdMs": 2500,
-     "count": 10,
-     "ms": 100,
-     "note": "Aufheben 3"
-    },
     {
      "type": "TAP_NEW",
      "cond": {
@@ -1209,7 +1174,7 @@ object Templates {
      "x": 0.692,
      "y": 0.631,
      "value": 6,
-     "count": 4,
+     "count": 6,
      "ms": 900,
      "note": "Uebriges anlaufen und aufheben"
     }
@@ -1365,7 +1330,7 @@ object Templates {
     },
     {
      "type": "WAIT",
-     "ms": 6000,
+     "ms": 4000,
      "note": "Laden"
     },
     {
@@ -1403,7 +1368,7 @@ object Templates {
   "name": "Metius2: Metin-Farm (alle Kanaele)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
   "maxRuntimeSec": 0,
-  "description": "Endlos: Kanal 1 bis 6 der Reihe nach. In jedem Kanal Kamera drehen bis ein Metin sichtbar ist, doppelt anklicken bis er stirbt, Beute aufheben, naechster Kanal.",
+  "description": "Endlos: Kanal 1 bis 6. Pro Kanal Kamera drehen bis ein leuchtender Metin sichtbar ist (Farb-Erkennung, funktioniert auch wenn er weit weg ist), doppelt anklicken bis er stirbt, Beute aufheben, naechster Kanal.",
   "steps": [
    {
     "type": "CALL",
@@ -1447,26 +1412,29 @@ object Templates {
        {
         "type": "IF",
         "cond": {
-         "type": "TEXT",
-         "text": "meti",
+         "type": "GLOW",
          "region": {
-          "x": 0.12,
-          "y": 0.15,
-          "w": 0.76,
-          "h": 0.62
+          "x": 0.08,
+          "y": 0.2,
+          "w": 0.84,
+          "h": 0.55
          }
         },
         "body": [
          {
+          "type": "SET_VAR",
+          "name": "gekillt",
+          "value": 0
+         },
+         {
           "type": "SNAP_TEXT",
           "cond": {
-           "type": "TEXT",
-           "text": "meti",
+           "type": "GLOW",
            "region": {
-            "x": 0.12,
-            "y": 0.15,
-            "w": 0.76,
-            "h": 0.62
+            "x": 0.08,
+            "y": 0.2,
+            "w": 0.84,
+            "h": 0.55
            }
           },
           "note": "Vorher Texte merken"
@@ -1477,9 +1445,22 @@ object Templates {
           "ms": 300
          },
          {
-          "type": "CALL",
-          "text": "@M2 Metin Beute",
-          "ms": 300
+          "type": "IF",
+          "note": "Nur nach erfolgreichem Kill",
+          "ms": 100,
+          "cond": {
+           "type": "VAR",
+           "varName": "gekillt",
+           "op": "==",
+           "value": 1
+          },
+          "body": [
+           {
+            "type": "CALL",
+            "text": "@M2 Metin Beute",
+            "ms": 300
+           }
+          ]
          }
         ],
         "ms": 150,

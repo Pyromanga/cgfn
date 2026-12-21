@@ -18,6 +18,40 @@ import kotlin.math.abs
 
 object Vision {
     private var ready = false
+    /** Groesster gelb-gruen leuchtender Fleck (z.B. Metin-Aura) im Rechteck r. Gibt Mitte in Bildpixeln zurueck oder null. */
+    fun glow(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): Pair<Float, Float>? {
+        ensure()
+        val W = 640
+        val sc = W / b.width.toFloat()
+        val sm = Bitmap.createScaledBitmap(b, W, (b.height * sc).toInt(), true)
+        val src = Mat(); Utils.bitmapToMat(sm, src)
+        val rgb = Mat(); Imgproc.cvtColor(src, rgb, Imgproc.COLOR_RGBA2RGB)
+        val hsv = Mat(); Imgproc.cvtColor(rgb, hsv, Imgproc.COLOR_RGB2HSV)
+        // zwei Farbwelten: gelb-gruene Aura (z.B. Metin des Kummers) und Feuer rot-orange (z.B. Metin der Schwaerze/Dunkelheit)
+        val m = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(28.0, 110.0, 150.0), org.opencv.core.Scalar(50.0, 255.0, 255.0), m)
+        val m2 = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(0.0, 150.0, 190.0), org.opencv.core.Scalar(16.0, 255.0, 255.0), m2)
+        val m3 = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(172.0, 150.0, 190.0), org.opencv.core.Scalar(180.0, 255.0, 255.0), m3)
+        org.opencv.core.Core.bitwise_or(m, m2, m); org.opencv.core.Core.bitwise_or(m, m3, m)
+        m2.release(); m3.release()
+        // nur im gewuenschten Bereich
+        val mask = Mat.zeros(m.size(), org.opencv.core.CvType.CV_8UC1)
+        val x0 = (r.left * sc).toInt().coerceIn(0, W - 1); val y0 = (r.top * sc).toInt().coerceIn(0, sm.height - 1)
+        val x1 = (r.right * sc).toInt().coerceIn(x0 + 1, W); val y1 = (r.bottom * sc).toInt().coerceIn(y0 + 1, sm.height)
+        Imgproc.rectangle(mask, org.opencv.core.Point(x0.toDouble(), y0.toDouble()), org.opencv.core.Point(x1.toDouble(), y1.toDouble()), org.opencv.core.Scalar(255.0), -1)
+        org.opencv.core.Core.bitwise_and(m, mask, m)
+        val k = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(3.0, 3.0))
+        Imgproc.morphologyEx(m, m, Imgproc.MORPH_OPEN, k)
+        Imgproc.dilate(m, m, Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(7.0, 7.0)))
+        val cs = ArrayList<org.opencv.core.MatOfPoint>()
+        Imgproc.findContours(m, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        var best: org.opencv.core.Rect? = null; var bestA = 0.0
+        val total = (W * sm.height).toDouble()
+        for (c in cs) { val a = Imgproc.contourArea(c); if (a / total >= minArea && a > bestA) { bestA = a; best = Imgproc.boundingRect(c) } }
+        listOf(src, rgb, hsv, m, mask).forEach { it.release() }
+        val bb = best ?: return null
+        return Pair((bb.x + bb.width / 2f) / sc, (bb.y + bb.height / 2f) / sc)
+    }
+
     fun ensure() {
         if (!ready) ready = OpenCVLoader.initLocal()
     }

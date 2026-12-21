@@ -21,6 +21,7 @@ import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.flowtap.data.Store
+import dev.flowtap.engine.Live
 import dev.flowtap.engine.Ocr
 import dev.flowtap.engine.RunLog
 import dev.flowtap.engine.Vision
@@ -100,6 +101,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     fun destroy() {
+        Live.capHook = null
         hideDebug(); closeEditor()
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         if (attached) runCatching { wm.removeView(container) }
@@ -308,6 +310,15 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 if (r) setExpanded(false)
                 if (r) showLive() else hideLive()
                 statusView.visibility = if (r && statusView.text.isNotEmpty()) View.VISIBLE else View.GONE
+            }
+        }
+        var prevVis = View.VISIBLE
+        Live.capHook = { c ->
+            container.post {
+                if (!dev.flowtap.engine.Explorer.running.value) {
+                    if (c) { prevVis = container.visibility; if (prevVis == View.VISIBLE) container.visibility = View.INVISIBLE }
+                    else if (container.visibility == View.INVISIBLE) container.visibility = prevVis
+                }
             }
         }
         scope.launch {

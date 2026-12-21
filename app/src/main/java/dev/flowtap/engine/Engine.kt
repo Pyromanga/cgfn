@@ -93,10 +93,10 @@ class Engine(
     private suspend fun frame(): Bitmap? {
         val f = frame
         if (f != null && now() - frameAt < 60) return f
-        val n = if (Live.visible) {
-            // Vorschau kurz ausblenden, damit ihre Kreise und Texte nicht mit erkannt werden
+        val n = if (Live.visible || Live.capHook != null) {
+            // Vorschau und Flyover kurz ausblenden, damit ihre Kreise und Texte nicht mit erkannt werden
             Live.capturing = true
-            delay(45)
+            delay(if (Live.capHook != null) 80 else 45)
             try { dev.screenshot() } finally { Live.capturing = false }
         } else dev.screenshot()
         frame = n
@@ -219,6 +219,12 @@ class Engine(
             CondType.NODE -> {
                 val n = dev.findNode(c.text, c.viewId)
                 if (n == null) Hit(false, info = "Element nicht da") else Hit(true, n.cx, n.cy, n.text.take(24))
+            }
+            CondType.GLOW -> {
+                val f = frame() ?: return Hit(false, info = "kein Screenshot")
+                val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
+                val g = runCatching { Vision.glow(f, android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())) }.getOrNull()
+                if (g == null) Hit(false, info = "nichts leuchtet") else Hit(true, g.first, g.second, "Leuchten")
             }
             CondType.PIXEL -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
