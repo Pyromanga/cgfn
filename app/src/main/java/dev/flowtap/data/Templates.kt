@@ -1169,14 +1169,59 @@ object Templates {
   {
    "name": "M2 Kanal wechseln",
    "module": true,
-   "description": "Zahnrad > Kanal aendern > Kanal N (Variable 'kanal'). Ist es der aktuelle Kanal, passiert nichts und die Liste wird geschlossen.",
+   "description": "Findet Zahnrad und Fenster-X per Bild und die Kanalzeile per Text, unabhaengig von der Position der Liste. Keine festen Koordinaten.",
    "steps": [
     {
-     "type": "TAP",
-     "x": 0.775,
-     "y": 0.158,
-     "ms": 1000,
-     "note": "Zahnrad (Einstellungen)"
+     "type": "IF",
+     "cond": {
+      "type": "IMAGE",
+      "template": "asset:win_close",
+      "threshold": 0.7,
+      "region": {
+       "x": 0.6,
+       "y": 0.0,
+       "w": 0.4,
+       "h": 0.7
+      }
+     },
+     "ms": 150,
+     "note": "Offenes Fenster/Liste zuerst schliessen",
+     "body": [
+      {
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "IMAGE",
+        "template": "asset:win_close",
+        "threshold": 0.7,
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.7
+        }
+       },
+       "timeoutMs": 1500,
+       "ms": 600,
+       "note": "X per Bild"
+      }
+     ]
+    },
+    {
+     "type": "TAP_IMAGE",
+     "cond": {
+      "type": "IMAGE",
+      "template": "asset:hud_gear",
+      "threshold": 0.75,
+      "region": {
+       "x": 0.68,
+       "y": 0.04,
+       "w": 0.3,
+       "h": 0.22
+      }
+     },
+     "timeoutMs": 3000,
+     "ms": 900,
+     "note": "Zahnrad per Bild"
     },
     {
      "type": "TAP_IMAGE",
@@ -1185,14 +1230,30 @@ object Templates {
       "text": "Kanal",
       "region": {
        "x": 0.3,
-       "y": 0.6,
+       "y": 0.4,
        "w": 0.4,
-       "h": 0.15
+       "h": 0.4
       }
      },
      "timeoutMs": 3000,
-     "ms": 1200,
-     "note": "'Kanal aendern' im Menue"
+     "ms": 900,
+     "note": "'Kanal aendern' im Menue (Text)"
+    },
+    {
+     "type": "WAIT_COND",
+     "cond": {
+      "type": "TEXT",
+      "text": "Kanäle",
+      "region": {
+       "x": 0.6,
+       "y": 0.0,
+       "w": 0.4,
+       "h": 0.85
+      }
+     },
+     "timeoutMs": 3000,
+     "ms": 300,
+     "note": "Kanalliste offen?"
     },
     {
      "type": "IF",
@@ -1202,17 +1263,26 @@ object Templates {
       "op": "==",
       "value": 1
      },
+     "ms": 100,
+     "note": "kanal = 1?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.28,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 1",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 1"
+       "note": "Zeile 'Kanal 1' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 1?"
+     ]
     },
     {
      "type": "IF",
@@ -1222,17 +1292,26 @@ object Templates {
       "op": "==",
       "value": 2
      },
+     "ms": 100,
+     "note": "kanal = 2?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.35,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 2",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 2"
+       "note": "Zeile 'Kanal 2' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 2?"
+     ]
     },
     {
      "type": "IF",
@@ -1242,17 +1321,26 @@ object Templates {
       "op": "==",
       "value": 3
      },
+     "ms": 100,
+     "note": "kanal = 3?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.42,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 3",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 3"
+       "note": "Zeile 'Kanal 3' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 3?"
+     ]
     },
     {
      "type": "IF",
@@ -1262,17 +1350,26 @@ object Templates {
       "op": "==",
       "value": 4
      },
+     "ms": 100,
+     "note": "kanal = 4?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.48,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 4",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 4"
+       "note": "Zeile 'Kanal 4' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 4?"
+     ]
     },
     {
      "type": "IF",
@@ -1282,17 +1379,26 @@ object Templates {
       "op": "==",
       "value": 5
      },
+     "ms": 100,
+     "note": "kanal = 5?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.55,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 5",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 5"
+       "note": "Zeile 'Kanal 5' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 5?"
+     ]
     },
     {
      "type": "IF",
@@ -1302,46 +1408,66 @@ object Templates {
       "op": "==",
       "value": 6
      },
+     "ms": 100,
+     "note": "kanal = 6?",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.88,
-       "y": 0.62,
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "TEXT",
+        "text": "Kanal 6",
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.85
+        }
+       },
+       "timeoutMs": 2000,
        "ms": 500,
-       "note": "Kanal 6"
+       "note": "Zeile 'Kanal 6' per Text, egal wo die Liste steht"
       }
-     ],
-     "ms": 150,
-     "note": "kanal = 6?"
+     ]
     },
     {
      "type": "WAIT",
-     "ms": 4000,
+     "ms": 3500,
      "note": "Laden"
     },
     {
      "type": "IF",
      "cond": {
-      "type": "TEXT",
-      "text": "Kan",
+      "type": "IMAGE",
+      "template": "asset:win_close",
+      "threshold": 0.7,
       "region": {
-       "x": 0.75,
-       "y": 0.15,
-       "w": 0.25,
-       "h": 0.15
+       "x": 0.6,
+       "y": 0.0,
+       "w": 0.4,
+       "h": 0.7
       }
      },
+     "ms": 150,
+     "note": "Liste noch offen? X per Bild",
      "body": [
       {
-       "type": "TAP",
-       "x": 0.978,
-       "y": 0.21,
-       "ms": 800,
-       "note": "Kanal-Liste schliessen (X)"
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "IMAGE",
+        "template": "asset:win_close",
+        "threshold": 0.7,
+        "region": {
+         "x": 0.6,
+         "y": 0.0,
+         "w": 0.4,
+         "h": 0.7
+        }
+       },
+       "timeoutMs": 1500,
+       "ms": 600,
+       "note": "X per Bild"
       }
-     ],
-     "ms": 150,
-     "note": "Liste noch offen?"
+     ]
     },
     {
      "type": "LOG",
