@@ -84,14 +84,51 @@
    ]
   },
   {
+   "name": "M2 Kamera ausrichten",
+   "module": true,
+   "description": "Bringt die Kamera in eine mittlere Neigung: erst zweimal ganz nach oben kippen (Anschlag), dann ein Stueck zurueck. Falls die Kamera danach zu flach oder zu steil steht: die Strecke im letzten Wischer aendern.",
+   "steps": [
+    {
+     "type": "SWIPE",
+     "x": 0.5,
+     "y": 0.55,
+     "x2": 0.5,
+     "y2": 0.15,
+     "holdMs": 350,
+     "ms": 400,
+     "note": "Anschlag 1"
+    },
+    {
+     "type": "SWIPE",
+     "x": 0.5,
+     "y": 0.55,
+     "x2": 0.5,
+     "y2": 0.15,
+     "holdMs": 350,
+     "ms": 400,
+     "note": "Anschlag 2"
+    },
+    {
+     "type": "SWIPE",
+     "x": 0.5,
+     "y": 0.25,
+     "x2": 0.5,
+     "y2": 0.4,
+     "holdMs": 350,
+     "ms": 500,
+     "note": "Ein Stueck zurueck (mittlere Neigung)"
+    }
+   ]
+  },
+  {
    "name": "M2 Metin suchen",
    "module": true,
-   "description": "Dreht die Kamera nach links/rechts und kippt sie hoch und runter, bis der Text 'Metin' im Feld sichtbar ist. Max. 5 Runden.",
+   "description": "Dreht die Kamera nur waagerecht (kein Kippen), maximal einmal rundherum (10 Wischer a 50 % Bildbreite), und bricht ab, sobald ein leuchtender Metin sichtbar ist. Wenn 10 Wischer nicht einer vollen Drehung entsprechen: Anzahl der Runden im Schleifen-Schritt anpassen.",
    "steps": [
     {
      "type": "LOOP",
-     "count": 5,
-     "note": "Umschauen",
+     "count": 10,
+     "note": "Einmal rundherum",
      "body": [
       {
        "type": "IF",
@@ -109,105 +146,18 @@
          "type": "BREAK"
         }
        ],
-       "ms": 150,
+       "ms": 100,
        "note": "Metin sichtbar?"
       },
       {
        "type": "SWIPE",
-       "x": 0.4,
-       "y": 0.28,
-       "x2": 0.62,
-       "y2": 0.28,
+       "x": 0.25,
+       "y": 0.3,
+       "x2": 0.75,
+       "y2": 0.3,
        "holdMs": 450,
-       "ms": 650,
-       "note": "Kamera nach rechts"
-      },
-      {
-       "type": "IF",
-       "cond": {
-        "type": "GLOW",
-        "region": {
-         "x": 0.08,
-         "y": 0.2,
-         "w": 0.84,
-         "h": 0.55
-        }
-       },
-       "body": [
-        {
-         "type": "BREAK"
-        }
-       ],
-       "ms": 150,
-       "note": "Metin sichtbar?"
-      },
-      {
-       "type": "SWIPE",
-       "x": 0.5,
-       "y": 0.2,
-       "x2": 0.5,
-       "y2": 0.36,
-       "holdMs": 450,
-       "ms": 650,
-       "note": "Kamera nach oben kippen"
-      },
-      {
-       "type": "IF",
-       "cond": {
-        "type": "GLOW",
-        "region": {
-         "x": 0.08,
-         "y": 0.2,
-         "w": 0.84,
-         "h": 0.55
-        }
-       },
-       "body": [
-        {
-         "type": "BREAK"
-        }
-       ],
-       "ms": 150,
-       "note": "Metin sichtbar?"
-      },
-      {
-       "type": "SWIPE",
-       "x": 0.62,
-       "y": 0.28,
-       "x2": 0.4,
-       "y2": 0.28,
-       "holdMs": 450,
-       "ms": 650,
-       "note": "Kamera nach links"
-      },
-      {
-       "type": "IF",
-       "cond": {
-        "type": "GLOW",
-        "region": {
-         "x": 0.08,
-         "y": 0.2,
-         "w": 0.84,
-         "h": 0.55
-        }
-       },
-       "body": [
-        {
-         "type": "BREAK"
-        }
-       ],
-       "ms": 150,
-       "note": "Metin sichtbar?"
-      },
-      {
-       "type": "SWIPE",
-       "x": 0.5,
-       "y": 0.36,
-       "x2": 0.5,
-       "y2": 0.2,
-       "holdMs": 450,
-       "ms": 650,
-       "note": "Kamera nach unten kippen"
+       "ms": 600,
+       "note": "Kamera nach rechts drehen"
       }
      ]
     }
@@ -605,6 +555,11 @@
    {
     "type": "CALL",
     "text": "@M2 Fenster schliessen",
+    "ms": 300
+   },
+   {
+    "type": "CALL",
+    "text": "@M2 Kamera ausrichten",
     "ms": 300
    },
    {
