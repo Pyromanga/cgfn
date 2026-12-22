@@ -28,7 +28,7 @@ object Vision {
         val rgb = Mat(); Imgproc.cvtColor(src, rgb, Imgproc.COLOR_RGBA2RGB)
         val hsv = Mat(); Imgproc.cvtColor(rgb, hsv, Imgproc.COLOR_RGB2HSV)
         // zwei Farbwelten: gelb-gruene Aura (z.B. Metin des Kummers) und Feuer rot-orange (z.B. Metin der Schwaerze/Dunkelheit)
-        val m = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(28.0, 110.0, 150.0), org.opencv.core.Scalar(50.0, 255.0, 255.0), m)
+        val m = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(28.0, 110.0, 205.0), org.opencv.core.Scalar(50.0, 255.0, 255.0), m)
         val m2 = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(0.0, 150.0, 190.0), org.opencv.core.Scalar(16.0, 255.0, 255.0), m2)
         val m3 = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(172.0, 150.0, 190.0), org.opencv.core.Scalar(180.0, 255.0, 255.0), m3)
         org.opencv.core.Core.bitwise_or(m, m2, m); org.opencv.core.Core.bitwise_or(m, m3, m)

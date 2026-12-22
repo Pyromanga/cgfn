@@ -957,7 +957,7 @@ object Templates {
          "type": "IF",
          "cond": {
           "type": "GLOW",
-          "threshold": 0.0006,
+          "threshold": 0.0009,
           "region": {
            "x": 0.08,
            "y": 0.2,
@@ -989,7 +989,7 @@ object Templates {
        "type": "IF",
        "cond": {
         "type": "GLOW",
-        "threshold": 0.0006,
+        "threshold": 0.0009,
         "region": {
          "x": 0.08,
          "y": 0.2,
@@ -1034,7 +1034,7 @@ object Templates {
        "w": 0.84,
        "h": 0.55
       },
-      "threshold": 0.0006
+      "threshold": 0.0009
      },
      "timeoutMs": 2000,
      "value": 0,
@@ -1095,7 +1095,7 @@ object Templates {
            "w": 0.84,
            "h": 0.55
           },
-          "threshold": 0.0006
+          "threshold": 0.0009
          },
          "body": [
           {
@@ -1108,7 +1108,7 @@ object Templates {
              "w": 0.84,
              "h": 0.55
             },
-            "threshold": 0.0006
+            "threshold": 0.0009
            },
            "timeoutMs": 1000,
            "value": 0,
@@ -1601,7 +1601,7 @@ object Templates {
           "w": 0.84,
           "h": 0.55
          },
-         "threshold": 0.0006
+         "threshold": 0.0009
         },
         "body": [
          {
@@ -1619,7 +1619,7 @@ object Templates {
             "w": 0.84,
             "h": 0.55
            },
-           "threshold": 0.0006
+           "threshold": 0.0009
           },
           "note": "Vorher Texte merken"
          },
