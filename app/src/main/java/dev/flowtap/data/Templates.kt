@@ -960,7 +960,7 @@ object Templates {
   {
    "name": "M2 Metin suchen",
    "module": true,
-   "description": "Dreht die Kamera in vielen kleinen Schwenks (16 x ca. 22 % Bildbreite, damit nichts uebersprungen wird) rundherum und prueft nach jedem Schwenk das ganze Bild (Namensschild oder Leuchten). Danach neigt es die Kamera etwas und dreht nochmal (3 Ebenen). Bricht sofort ab, wenn ein Metin gefunden ist.",
+   "description": "Dreht die Kamera in 9 kleinen Schwenks (je ca. 22 % Bildbreite = ca. 45 Grad, 8 Schwenks sind eine volle Umdrehung) einmal rundherum und prueft nach jedem Schwenk das ganze Bild. Danach neigt es die Kamera etwas und dreht nochmal (3 Ebenen). Bricht sofort ab, wenn ein Metin gefunden ist.",
    "steps": [
     {
      "type": "LOOP",
@@ -969,8 +969,8 @@ object Templates {
      "body": [
       {
        "type": "LOOP",
-       "count": 16,
-       "note": "Rundherum drehen, nach jedem kurzen Schwenk pruefen",
+       "count": 9,
+       "note": "Einmal rundherum (8 Schwenks = 360 Grad, +1 Ueberlappung)",
        "body": [
         {
          "type": "IF",
