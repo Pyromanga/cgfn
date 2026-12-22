@@ -19,7 +19,11 @@ import kotlin.math.abs
 object Vision {
     private var ready = false
     /** Groesster gelb-gruen leuchtender Fleck (z.B. Metin-Aura) im Rechteck r. Gibt Mitte in Bildpixeln zurueck oder null. */
-    fun glow(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): Pair<Float, Float>? {
+    fun glow(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): Pair<Float, Float>? =
+        glowAll(b, r, minArea).firstOrNull()?.let { Pair(it.first, it.second) }
+
+    /** Alle Leuchtflecke (groesster zuerst) als Triple(x, y, Flaeche) in Bildpixeln. */
+    fun glowAll(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): List<Triple<Float, Float, Float>> {
         ensure()
         val W = 640
         val sc = W / b.width.toFloat()
@@ -47,27 +51,26 @@ object Vision {
         Imgproc.dilate(m, m, Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(7.0, 7.0)))
         val cs = ArrayList<org.opencv.core.MatOfPoint>()
         Imgproc.findContours(m, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
-        var best: org.opencv.core.Rect? = null; var bestA = 0.0
         val total = (W * sm.height).toDouble()
-        for (c in cs) { val a = Imgproc.contourArea(c); if (a / total >= minArea && a > bestA) { bestA = a; best = Imgproc.boundingRect(c) } }
-        val bb = best
-        var cx = 0f; var cy = 0f; var found = false
-        if (bb != null) {
+        val out = ArrayList<Triple<Float, Float, Float>>()
+        val d = ByteArray(3)
+        val found = cs.map { Pair(it, Imgproc.contourArea(it)) }.filter { it.second / total >= minArea }.sortedByDescending { it.second }.take(6)
+        for ((c, a) in found) {
+            val bb = Imgproc.boundingRect(c)
             // Der Stein selbst ist der weisse/heisse Kern im Leuchtfleck, nicht der Nebel drumherum
             var n = 0; var sx = 0L; var sy = 0L
-            val d = ByteArray(3)
             for (yy in bb.y until (bb.y + bb.height).coerceAtMost(hsv.rows())) for (xx in bb.x until (bb.x + bb.width).coerceAtMost(hsv.cols())) {
                 hsv.get(yy, xx, d)
                 val sat = d[1].toInt() and 255; val v = d[2].toInt() and 255
                 if (v >= 225 && sat <= 120) { n++; sx += xx; sy += yy }
             }
+            val cx: Float; val cy: Float
             if (n >= 4) { cx = sx.toFloat() / n; cy = sy.toFloat() / n }
             else { cx = bb.x + bb.width / 2f; cy = bb.y + bb.height * 0.6f }
-            found = true
+            out.add(Triple(cx / sc, cy / sc, (a / total).toFloat()))
         }
         listOf(src, rgb, hsv, m, mask).forEach { it.release() }
-        if (!found) return null
-        return Pair(cx / sc, cy / sc)
+        return out
     }
 
     /** Anteil der Pixel im Rechteck, die sich zwischen a und b deutlich geaendert haben (0..1) */

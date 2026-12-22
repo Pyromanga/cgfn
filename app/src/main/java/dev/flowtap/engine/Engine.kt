@@ -234,8 +234,18 @@ class Engine(
             CondType.GLOW -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
-                val g = runCatching { Vision.glow(f, android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat()), if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f) }.getOrNull()
-                if (g == null) Hit(false, info = "nichts leuchtet") else Hit(true, g.first, g.second, "Leuchten")
+                val rf = android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())
+                val minA = if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f
+                val l1 = runCatching { Vision.glowAll(f, rf, minA) }.getOrDefault(emptyList())
+                if (l1.isEmpty()) return Hit(false, info = "nichts leuchtet")
+                // Metins stehen still. Schadenszahlen, Yang-Texte und Effekte wandern oder verschwinden: zweites Bild nach 350 ms muss denselben Fleck zeigen
+                delay(350)
+                invalidate()
+                val f2 = frame() ?: return Hit(false, info = "kein Screenshot")
+                val l2 = runCatching { Vision.glowAll(f2, rf, minA) }.getOrDefault(emptyList())
+                val tol = f2.width * 0.03f
+                val stable = l2.firstOrNull { q -> l1.any { p -> kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol } }
+                if (stable == null) Hit(false, info = "Leuchten bewegt sich (kein Metin)") else Hit(true, stable.first, stable.second, "Leuchten (steht still)")
             }
             CondType.PIXEL -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
