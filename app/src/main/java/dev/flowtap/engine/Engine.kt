@@ -234,7 +234,7 @@ class Engine(
             CondType.GLOW -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
-                val g = runCatching { Vision.glow(f, android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())) }.getOrNull()
+                val g = runCatching { Vision.glow(f, android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat()), if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f) }.getOrNull()
                 if (g == null) Hit(false, info = "nichts leuchtet") else Hit(true, g.first, g.second, "Leuchten")
             }
             CondType.PIXEL -> {

@@ -925,19 +925,71 @@ object Templates {
    ]
   },
   {
+   "name": "M2 Aufsitzen",
+   "module": true,
+   "description": "Tippt den Sattel (Reittier) nach dem Kanalwechsel, weil man dort abgesessen ist. ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
+   "steps": [
+    {
+     "type": "TAP",
+     "x": 0.617,
+     "y": 0.631,
+     "ms": 1800,
+     "note": "Sattel (Reittier rufen)"
+    }
+   ]
+  },
+  {
    "name": "M2 Metin suchen",
    "module": true,
-   "description": "Dreht die Kamera nur waagerecht (kein Kippen), maximal einmal rundherum (10 Wischer a 50 % Bildbreite), und bricht ab, sobald ein leuchtender Metin sichtbar ist. Wenn 10 Wischer nicht einer vollen Drehung entsprechen: Anzahl der Runden im Schleifen-Schritt anpassen.",
+   "description": "Dreht die Kamera in kurzen Schwenks (12 x ca. 30 % Bildbreite) rundherum und prueft nach jedem Schwenk auf einen leuchtenden Metin. Danach neigt es die Kamera etwas und dreht nochmal (3 Ebenen). Bricht sofort ab, wenn ein Metin leuchtet.",
    "steps": [
     {
      "type": "LOOP",
-     "count": 10,
-     "note": "Einmal rundherum",
+     "count": 3,
+     "note": "3 Neigungen: Horizont, flacher, Boden",
      "body": [
+      {
+       "type": "LOOP",
+       "count": 12,
+       "note": "Rundherum drehen, nach jedem kurzen Schwenk pruefen",
+       "body": [
+        {
+         "type": "IF",
+         "cond": {
+          "type": "GLOW",
+          "threshold": 0.0006,
+          "region": {
+           "x": 0.08,
+           "y": 0.2,
+           "w": 0.84,
+           "h": 0.55
+          }
+         },
+         "ms": 100,
+         "note": "Metin sichtbar?",
+         "body": [
+          {
+           "type": "BREAK"
+          }
+         ]
+        },
+        {
+         "type": "SWIPE",
+         "x": 0.34,
+         "y": 0.3,
+         "x2": 0.66,
+         "y2": 0.3,
+         "holdMs": 300,
+         "ms": 700,
+         "note": "Kamera ein Stueck nach rechts"
+        }
+       ]
+      },
       {
        "type": "IF",
        "cond": {
         "type": "GLOW",
+        "threshold": 0.0006,
         "region": {
          "x": 0.08,
          "y": 0.2,
@@ -945,23 +997,23 @@ object Templates {
          "h": 0.55
         }
        },
+       "ms": 100,
+       "note": "Metin nach dem letzten Schwenk?",
        "body": [
         {
          "type": "BREAK"
         }
-       ],
-       "ms": 100,
-       "note": "Metin sichtbar?"
+       ]
       },
       {
        "type": "SWIPE",
-       "x": 0.25,
-       "y": 0.3,
-       "x2": 0.75,
-       "y2": 0.3,
-       "holdMs": 450,
+       "x": 0.5,
+       "y": 0.25,
+       "x2": 0.5,
+       "y2": 0.38,
+       "holdMs": 300,
        "ms": 600,
-       "note": "Kamera nach rechts drehen"
+       "note": "Kamera ein Stueck neigen (naechste Ebene)"
       }
      ]
     }
@@ -981,7 +1033,8 @@ object Templates {
        "y": 0.2,
        "w": 0.84,
        "h": 0.55
-      }
+      },
+      "threshold": 0.0006
      },
      "timeoutMs": 2000,
      "value": 0,
@@ -1041,7 +1094,8 @@ object Templates {
            "y": 0.2,
            "w": 0.84,
            "h": 0.55
-          }
+          },
+          "threshold": 0.0006
          },
          "body": [
           {
@@ -1053,7 +1107,8 @@ object Templates {
              "y": 0.2,
              "w": 0.84,
              "h": 0.55
-            }
+            },
+            "threshold": 0.0006
            },
            "timeoutMs": 1000,
            "value": 0,
@@ -1523,6 +1578,16 @@ object Templates {
        },
        {
         "type": "CALL",
+        "text": "@M2 Aufsitzen",
+        "ms": 300
+       },
+       {
+        "type": "CALL",
+        "text": "@M2 Kamera ausrichten",
+        "ms": 300
+       },
+       {
+        "type": "CALL",
         "text": "@M2 Metin suchen",
         "ms": 200
        },
@@ -1535,7 +1600,8 @@ object Templates {
           "y": 0.2,
           "w": 0.84,
           "h": 0.55
-         }
+         },
+         "threshold": 0.0006
         },
         "body": [
          {
@@ -1552,7 +1618,8 @@ object Templates {
             "y": 0.2,
             "w": 0.84,
             "h": 0.55
-           }
+           },
+           "threshold": 0.0006
           },
           "note": "Vorher Texte merken"
          },
