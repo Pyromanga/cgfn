@@ -960,7 +960,7 @@ object Templates {
   {
    "name": "M2 Metin suchen",
    "module": true,
-   "description": "Dreht die Kamera in kurzen Schwenks (12 x ca. 30 % Bildbreite) rundherum und prueft nach jedem Schwenk auf einen leuchtenden Metin. Danach neigt es die Kamera etwas und dreht nochmal (3 Ebenen). Bricht sofort ab, wenn ein Metin leuchtet.",
+   "description": "Dreht die Kamera in vielen kleinen Schwenks (16 x ca. 22 % Bildbreite, damit nichts uebersprungen wird) rundherum und prueft nach jedem Schwenk das ganze Bild (Namensschild oder Leuchten). Danach neigt es die Kamera etwas und dreht nochmal (3 Ebenen). Bricht sofort ab, wenn ein Metin gefunden ist.",
    "steps": [
     {
      "type": "LOOP",
@@ -969,7 +969,7 @@ object Templates {
      "body": [
       {
        "type": "LOOP",
-       "count": 12,
+       "count": 16,
        "note": "Rundherum drehen, nach jedem kurzen Schwenk pruefen",
        "body": [
         {
@@ -978,10 +978,10 @@ object Templates {
           "type": "GLOW",
           "threshold": 0.0009,
           "region": {
-           "x": 0.08,
-           "y": 0.2,
-           "w": 0.84,
-           "h": 0.55
+           "x": 0.02,
+           "y": 0.1,
+           "w": 0.96,
+           "h": 0.6
           },
           "text": "Metin"
          },
@@ -995,13 +995,13 @@ object Templates {
         },
         {
          "type": "SWIPE",
-         "x": 0.34,
+         "x": 0.39,
          "y": 0.3,
-         "x2": 0.66,
+         "x2": 0.61,
          "y2": 0.3,
-         "holdMs": 300,
-         "ms": 700,
-         "note": "Kamera ein Stueck nach rechts"
+         "holdMs": 250,
+         "ms": 450,
+         "note": "Kamera ein kleines Stueck nach rechts"
         }
        ]
       },
@@ -1011,10 +1011,10 @@ object Templates {
         "type": "GLOW",
         "threshold": 0.0009,
         "region": {
-         "x": 0.08,
-         "y": 0.2,
-         "w": 0.84,
-         "h": 0.55
+         "x": 0.02,
+         "y": 0.1,
+         "w": 0.96,
+         "h": 0.6
         },
         "text": "Metin"
        },
