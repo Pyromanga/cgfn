@@ -1102,7 +1102,7 @@ object Templates {
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Bis zu 3 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3. Versuch) bewegt und es wird neu getippt.",
+   "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt.",
    "steps": [
     {
      "type": "SET_VAR",
@@ -1111,7 +1111,7 @@ object Templates {
     },
     {
      "type": "LOOP",
-     "count": 3,
+     "count": 4,
      "note": "Versuche",
      "body": [
       {
@@ -1162,6 +1162,29 @@ object Templates {
          "holdMs": 300,
          "ms": 700,
          "note": "Kamera nach oben"
+        }
+       ]
+      },
+      {
+       "type": "IF",
+       "cond": {
+        "type": "VAR",
+        "varName": "versuch",
+        "op": "==",
+        "value": 4
+       },
+       "ms": 100,
+       "note": "4. Versuch: Kamera weiter nach oben",
+       "body": [
+        {
+         "type": "SWIPE",
+         "x": 0.5,
+         "y": 0.45,
+         "x2": 0.5,
+         "y2": 0.22,
+         "holdMs": 300,
+         "ms": 700,
+         "note": "Kamera noch weiter nach oben"
         }
        ]
       },

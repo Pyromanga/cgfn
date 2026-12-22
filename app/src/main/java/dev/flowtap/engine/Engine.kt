@@ -77,6 +77,12 @@ class Engine(
     // ---------- Grundbausteine ----------
 
     private var snap: List<String> = emptyList()
+    /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
+    private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
+        val x = px / w; val y = py / h
+        return (x < 0.20f && y > 0.58f) || (x > 0.55f && y > 0.55f) || (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.80f
+    }
+
     private fun norm(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
 
     /** Textzeilen im Bereich mit Mittelpunkt in Bildschirm-Pixeln */
@@ -244,6 +250,7 @@ class Engine(
                         val st = runCatching { Vision.stoneBelow(f, lb.second.first, lb.second.second) }.getOrNull()
                         val px = st?.first ?: lb.second.first
                         val py = st?.second ?: (lb.second.second + 0.10f * f.height)
+                        if (blockedByUi(px, py, f.width, f.height)) { log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen"); continue }
                         RunRecorder.shot("Name '${lb.first.take(24)}'" + (if (st == null) " (kein Stein gefunden, Schaetzung)" else " -> Stein"), f, px, py)
                         return Hit(true, px, py, "Namensschild + Stein")
                     }
@@ -257,7 +264,7 @@ class Engine(
                 val f2 = frame() ?: return Hit(false, info = "kein Screenshot")
                 val l2 = runCatching { Vision.glowAll(f2, rf, minA, c.text.isBlank()) }.getOrDefault(emptyList())
                 val tol = f2.width * 0.03f
-                val stable = l2.firstOrNull { q -> l1.any { p -> kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol } }
+                val stable = l2.firstOrNull { q -> !blockedByUi(q.first, q.second, f2.width, f2.height) && l1.any { p -> kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol } }
                 if (stable == null) Hit(false, info = "Leuchten bewegt sich (kein Metin)") else { RunRecorder.shot("Leuchtfleck (Farbe)", f2, stable.first, stable.second); Hit(true, stable.first, stable.second, "Leuchten (steht still)") }
             }
             CondType.PIXEL -> {
