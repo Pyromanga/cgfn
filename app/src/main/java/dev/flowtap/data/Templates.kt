@@ -927,8 +927,27 @@ object Templates {
   {
    "name": "M2 Aufsitzen",
    "module": true,
-   "description": "Tippt den Sattel (Reittier) nach dem Kanalwechsel, weil man dort abgesessen ist. ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
+   "description": "Wartet bis der Ladebildschirm weg ist, wirkt beide Skills (Cast-Zeit abwarten) und steigt dann auf. Skill-Plaetze: untere Leiste, 2. Reihe, Platz 1 und 2 (Koordinaten fuer diesen Charakter). ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
    "steps": [
+    {
+     "type": "WAIT",
+     "ms": 1200,
+     "note": "Ladebild weg"
+    },
+    {
+     "type": "TAP",
+     "x": 0.596,
+     "y": 0.774,
+     "ms": 2800,
+     "note": "Skill 1 wirken"
+    },
+    {
+     "type": "TAP",
+     "x": 0.659,
+     "y": 0.774,
+     "ms": 2800,
+     "note": "Skill 2 wirken"
+    },
     {
      "type": "TAP",
      "x": 0.617,
@@ -1022,121 +1041,14 @@ object Templates {
    ]
   },
   {
-   "name": "M2 Metin toeten",
+   "name": "M2 Ziel pruefen",
    "module": true,
-   "description": "Doppelklick auf den leuchtenden Metin. Dann warten, bis die Figur angekommen ist und die Ziel-Leiste oben erscheint (Laufen wird an der Bildbewegung erkannt, max. 25 s; steht sie still ohne Leiste, wird neu getippt). Dann Angriff halten bis die Leiste weg ist. Setzt 'gekillt' = 1.",
+   "description": "Setzt 'ziel' = 1, wenn oben die Ziel-Leiste steht (per Bild, oder ersatzweise per Text 'Metin' im Leistenbereich), sonst 0.",
    "steps": [
     {
-     "type": "TAP_IMAGE",
-     "cond": {
-      "type": "GLOW",
-      "region": {
-       "x": 0.08,
-       "y": 0.2,
-       "w": 0.84,
-       "h": 0.55
-      },
-      "threshold": 0.0009,
-      "text": "Metin"
-     },
-     "timeoutMs": 2000,
-     "value": 0,
-     "count": 2,
-     "ms": 700,
-     "note": "Doppelklick auf den Metin"
-    },
-    {
-     "type": "WHILE",
-     "cond": {
-      "type": "IMAGE",
-      "template": "asset:target_bar",
-      "threshold": 0.8,
-      "region": {
-       "x": 0.34,
-       "y": 0.0,
-       "w": 0.32,
-       "h": 0.17
-      },
-      "negate": true
-     },
-     "value": 25,
-     "ms": 100,
-     "note": "Hinlaufen, bis die Ziel-Leiste erscheint",
-     "body": [
-      {
-       "type": "IF",
-       "cond": {
-        "type": "MOTION",
-        "threshold": 0.1,
-        "region": {
-         "x": 0.2,
-         "y": 0.2,
-         "w": 0.6,
-         "h": 0.5
-        }
-       },
-       "body": [
-        {
-         "type": "LOG",
-         "text": "Figur laeuft ..."
-        },
-        {
-         "type": "WAIT",
-         "ms": 500
-        }
-       ],
-       "ms": 150,
-       "note": "Bewegung?",
-       "elseBody": [
-        {
-         "type": "IF",
-         "cond": {
-          "type": "GLOW",
-          "region": {
-           "x": 0.08,
-           "y": 0.2,
-           "w": 0.84,
-           "h": 0.55
-          },
-          "threshold": 0.0009,
-          "text": "Metin"
-         },
-         "body": [
-          {
-           "type": "TAP_IMAGE",
-           "cond": {
-            "type": "GLOW",
-            "region": {
-             "x": 0.08,
-             "y": 0.2,
-             "w": 0.84,
-             "h": 0.55
-            },
-            "threshold": 0.0009,
-            "text": "Metin"
-           },
-           "timeoutMs": 1000,
-           "value": 0,
-           "count": 2,
-           "ms": 700,
-           "note": "Steht still: Metin erneut doppelt antippen"
-          }
-         ],
-         "ms": 150,
-         "note": "Metin noch sichtbar?",
-         "elseBody": [
-          {
-           "type": "LOG",
-           "text": "Metin nicht mehr sichtbar"
-          },
-          {
-           "type": "BREAK"
-          }
-         ]
-        }
-       ]
-      }
-     ]
+     "type": "SET_VAR",
+     "name": "ziel",
+     "value": 0
     },
     {
      "type": "IF",
@@ -1151,50 +1063,281 @@ object Templates {
        "h": 0.17
       }
      },
+     "ms": 100,
+     "note": "Leiste per Bild?",
      "body": [
       {
-       "type": "WHILE",
+       "type": "SET_VAR",
+       "name": "ziel",
+       "value": 1
+      }
+     ],
+     "elseBody": [
+      {
+       "type": "IF",
        "cond": {
-        "type": "IMAGE",
-        "template": "asset:target_bar",
-        "threshold": 0.8,
+        "type": "TEXT",
+        "text": "Metin",
         "region": {
-         "x": 0.34,
+         "x": 0.3,
          "y": 0.0,
-         "w": 0.32,
-         "h": 0.17
+         "w": 0.4,
+         "h": 0.16
         }
        },
-       "value": 90,
        "ms": 100,
-       "note": "Kampf: solange Ziel-Leiste sichtbar",
+       "note": "Leiste per Text?",
        "body": [
         {
-         "type": "LONG_PRESS",
-         "x": 0.916,
-         "y": 0.791,
-         "holdMs": 2500,
-         "ms": 100,
-         "note": "Angriff halten"
+         "type": "SET_VAR",
+         "name": "ziel",
+         "value": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "M2 Metin toeten",
+   "module": true,
+   "description": "Bis zu 3 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3. Versuch) bewegt und es wird neu getippt.",
+   "steps": [
+    {
+     "type": "SET_VAR",
+     "name": "versuch",
+     "value": 0
+    },
+    {
+     "type": "LOOP",
+     "count": 3,
+     "note": "Versuche",
+     "body": [
+      {
+       "type": "ADD_VAR",
+       "name": "versuch",
+       "value": 1
+      },
+      {
+       "type": "IF",
+       "cond": {
+        "type": "VAR",
+        "varName": "versuch",
+        "op": "==",
+        "value": 2
+       },
+       "ms": 100,
+       "note": "2. Versuch: Kamera etwas nach unten",
+       "body": [
+        {
+         "type": "SWIPE",
+         "x": 0.5,
+         "y": 0.3,
+         "x2": 0.5,
+         "y2": 0.42,
+         "holdMs": 300,
+         "ms": 700,
+         "note": "Kamera nach unten"
         }
        ]
       },
       {
-       "type": "LOG",
-       "text": "Metin tot"
+       "type": "IF",
+       "cond": {
+        "type": "VAR",
+        "varName": "versuch",
+        "op": "==",
+        "value": 3
+       },
+       "ms": 100,
+       "note": "3. Versuch: Kamera nach oben",
+       "body": [
+        {
+         "type": "SWIPE",
+         "x": 0.5,
+         "y": 0.45,
+         "x2": 0.5,
+         "y2": 0.22,
+         "holdMs": 300,
+         "ms": 700,
+         "note": "Kamera nach oben"
+        }
+       ]
       },
       {
-       "type": "SET_VAR",
-       "name": "gekillt",
-       "value": 1
-      }
-     ],
-     "ms": 150,
-     "note": "Ziel-Leiste da?",
-     "elseBody": [
+       "type": "TAP_IMAGE",
+       "cond": {
+        "type": "GLOW",
+        "region": {
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
+        },
+        "threshold": 0.0009,
+        "text": "Metin"
+       },
+       "timeoutMs": 2000,
+       "value": 0,
+       "count": 2,
+       "ms": 700,
+       "note": "Doppelklick auf den Metin"
+      },
       {
-       "type": "LOG",
-       "text": "Kein Kampf zustande gekommen"
+       "type": "CALL",
+       "text": "@M2 Ziel pruefen",
+       "ms": 100
+      },
+      {
+       "type": "WHILE",
+       "cond": {
+        "type": "VAR",
+        "varName": "ziel",
+        "op": "==",
+        "value": 0
+       },
+       "value": 25,
+       "ms": 100,
+       "note": "Hinlaufen, bis die Ziel-Leiste erscheint",
+       "body": [
+        {
+         "type": "IF",
+         "cond": {
+          "type": "MOTION",
+          "threshold": 0.1,
+          "region": {
+           "x": 0.2,
+           "y": 0.2,
+           "w": 0.6,
+           "h": 0.5
+          }
+         },
+         "ms": 150,
+         "note": "Bewegung?",
+         "body": [
+          {
+           "type": "LOG",
+           "text": "Figur laeuft ..."
+          },
+          {
+           "type": "WAIT",
+           "ms": 500
+          }
+         ],
+         "elseBody": [
+          {
+           "type": "IF",
+           "cond": {
+            "type": "GLOW",
+            "region": {
+             "x": 0.08,
+             "y": 0.2,
+             "w": 0.84,
+             "h": 0.55
+            },
+            "threshold": 0.0009,
+            "text": "Metin"
+           },
+           "ms": 150,
+           "note": "Metin noch sichtbar?",
+           "body": [
+            {
+             "type": "TAP_IMAGE",
+             "cond": {
+              "type": "GLOW",
+              "region": {
+               "x": 0.08,
+               "y": 0.2,
+               "w": 0.84,
+               "h": 0.55
+              },
+              "threshold": 0.0009,
+              "text": "Metin"
+             },
+             "timeoutMs": 1000,
+             "value": 0,
+             "count": 2,
+             "ms": 700,
+             "note": "Steht still: Metin erneut doppelt antippen"
+            }
+           ],
+           "elseBody": [
+            {
+             "type": "LOG",
+             "text": "Metin nicht mehr sichtbar"
+            },
+            {
+             "type": "BREAK"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "CALL",
+         "text": "@M2 Ziel pruefen",
+         "ms": 100
+        }
+       ]
+      },
+      {
+       "type": "IF",
+       "cond": {
+        "type": "VAR",
+        "varName": "ziel",
+        "op": "==",
+        "value": 1
+       },
+       "ms": 150,
+       "note": "Kampf zustande gekommen?",
+       "body": [
+        {
+         "type": "WHILE",
+         "cond": {
+          "type": "VAR",
+          "varName": "ziel",
+          "op": "==",
+          "value": 1
+         },
+         "value": 90,
+         "ms": 100,
+         "note": "Kampf: solange Ziel-Leiste sichtbar",
+         "body": [
+          {
+           "type": "LONG_PRESS",
+           "x": 0.916,
+           "y": 0.791,
+           "holdMs": 2500,
+           "ms": 100,
+           "note": "Angriff halten"
+          },
+          {
+           "type": "CALL",
+           "text": "@M2 Ziel pruefen",
+           "ms": 100
+          }
+         ]
+        },
+        {
+         "type": "LOG",
+         "text": "Metin tot"
+        },
+        {
+         "type": "SET_VAR",
+         "name": "gekillt",
+         "value": 1
+        },
+        {
+         "type": "BREAK"
+        }
+       ],
+       "elseBody": [
+        {
+         "type": "LOG",
+         "text": "Kein Kampf - Kamera bewegen und neu versuchen"
+        }
+       ]
       }
      ]
     }

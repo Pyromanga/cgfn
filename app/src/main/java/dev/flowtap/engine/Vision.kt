@@ -20,10 +20,10 @@ object Vision {
     private var ready = false
     /** Groesster gelb-gruen leuchtender Fleck (z.B. Metin-Aura) im Rechteck r. Gibt Mitte in Bildpixeln zurueck oder null. */
     fun glow(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): Pair<Float, Float>? =
-        glowAll(b, r, minArea).firstOrNull()?.let { Pair(it.first, it.second) }
+        glowAll(b, r, minArea, true).firstOrNull()?.let { Pair(it.first, it.second) }
 
     /** Alle Leuchtflecke (groesster zuerst) als Triple(x, y, Flaeche) in Bildpixeln. */
-    fun glowAll(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): List<Triple<Float, Float, Float>> {
+    fun glowAll(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f, gold: Boolean = true): List<Triple<Float, Float, Float>> {
         ensure()
         val W = 640
         val sc = W / b.width.toFloat()
@@ -37,8 +37,10 @@ object Vision {
         val m3 = Mat(); org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(172.0, 150.0, 190.0), org.opencv.core.Scalar(180.0, 255.0, 255.0), m3)
         org.opencv.core.Core.bitwise_or(m, m2, m); org.opencv.core.Core.bitwise_or(m, m3, m)
         // goldgelbe Aura (z.B. Metin der Schlacht), auch bei dunkler Umgebung
-        org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(14.0, 150.0, 150.0), org.opencv.core.Scalar(30.0, 255.0, 255.0), m2)
-        org.opencv.core.Core.bitwise_or(m, m2, m)
+        if (gold) {
+            org.opencv.core.Core.inRange(hsv, org.opencv.core.Scalar(14.0, 150.0, 150.0), org.opencv.core.Scalar(30.0, 255.0, 255.0), m2)
+            org.opencv.core.Core.bitwise_or(m, m2, m)
+        }
         m2.release(); m3.release()
         // nur im gewuenschten Bereich
         val mask = Mat.zeros(m.size(), org.opencv.core.CvType.CV_8UC1)
