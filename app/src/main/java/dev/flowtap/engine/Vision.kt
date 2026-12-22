@@ -102,6 +102,43 @@ object Vision {
         if (!ready) ready = OpenCVLoader.initLocal()
     }
 
+    /** Sucht unter einem Namensschild (Mittelpunkt lx,ly in Bildpixeln) den Stein: staerkster kompakter Kontrast zur Umgebung, nahe der Schildmitte. */
+    fun stoneBelow(b: Bitmap, lx: Float, ly: Float): Pair<Float, Float>? {
+        ensure()
+        val bw = b.width; val bh = b.height
+        val x0 = (lx - 0.09f * bw).toInt().coerceAtLeast(0)
+        val x1 = (lx + 0.09f * bw).toInt().coerceAtMost(bw)
+        val y0 = (ly + 0.025f * bh).toInt().coerceAtLeast(0)
+        val y1 = minOf(ly + 0.30f * bh, 0.64f * bh).toInt().coerceAtMost(bh)
+        if (x1 - x0 < 20 || y1 - y0 < 20) return null
+        val roi = Bitmap.createBitmap(b, x0, y0, x1 - x0, y1 - y0)
+        val sc = 160f / roi.width
+        val sm = Bitmap.createScaledBitmap(roi, 160, (roi.height * sc).toInt().coerceAtLeast(8), true)
+        val rgb = Mat(); Utils.bitmapToMat(sm, rgb)
+        val g = Mat(); Imgproc.cvtColor(rgb, g, Imgproc.COLOR_RGBA2GRAY)
+        val gf = Mat(); g.convertTo(gf, org.opencv.core.CvType.CV_32F)
+        val bg = Mat(); Imgproc.GaussianBlur(gf, bg, org.opencv.core.Size(0.0, 0.0), 20.0)
+        val diff = Mat(); Core.absdiff(gf, bg, diff)
+        val m = Mat(); Imgproc.threshold(diff, m, 28.0, 255.0, Imgproc.THRESH_BINARY)
+        val m8 = Mat(); m.convertTo(m8, org.opencv.core.CvType.CV_8U)
+        val k = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(5.0, 5.0))
+        Imgproc.morphologyEx(m8, m8, Imgproc.MORPH_OPEN, Imgproc.getStructuringElement(Imgproc.MORPH_RECT, org.opencv.core.Size(2.0, 2.0)))
+        Imgproc.dilate(m8, m8, k)
+        val cs = ArrayList<org.opencv.core.MatOfPoint>()
+        Imgproc.findContours(m8, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        var best: Pair<Float, Float>? = null; var bestScore = 0.0
+        for (c in cs) {
+            val bb = Imgproc.boundingRect(c)
+            val a = Imgproc.contourArea(c)
+            if (a < 30 || bb.width > 3.0 * bb.height) continue
+            val dx = (bb.x + bb.width / 2.0) - 80.0
+            val score = a * Math.exp(-(dx / 40.0) * (dx / 40.0))
+            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height / 2f) / sc + y0) }
+        }
+        listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
+        return best
+    }
+
     data class Match(val score: Float, val cx: Float, val cy: Float)
 
     fun rect(f: Bitmap, x: Float, y: Float, w: Float, h: Float): Rect {

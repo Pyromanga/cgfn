@@ -28,7 +28,7 @@ object RunRecorder {
     fun init(ctx: Context) { dir = File(ctx.filesDir, "runs").also { it.mkdirs() } }
 
     @Synchronized fun begin(s: Script) {
-        lines.clear(); fails = 0
+        lines.clear(); fails = 0; shots = 0
         script = s; t0 = System.currentTimeMillis()
         curId = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(t0))
         File(dir, curId).mkdirs()
@@ -39,6 +39,22 @@ object RunRecorder {
         val dt = (System.currentTimeMillis() - t0) / 1000.0
         lines += "+%6.1fs  %s".format(Locale.US, dt, text.replace("\n", " | "))
         if (lines.size > 1500) lines.removeAt(0)
+    }
+
+    private var shots = 0
+    /** Kleines Trefferbild (480 px, JPEG 55 %, ca. 25 KB) mit Markierung merken, max. 14 pro Lauf */
+    @Synchronized fun shot(text: String, frame: Bitmap?, x: Float, y: Float) {
+        if (curId.isEmpty() || frame == null || shots >= 14) return
+        shots++
+        line("TREFFER $shots: $text  [Bild treffer_$shots.jpg]")
+        runCatching {
+            val sc = 480f / frame.width
+            val small = Bitmap.createScaledBitmap(frame, 480, (frame.height * sc).toInt(), true).copy(Bitmap.Config.ARGB_8888, true)
+            val cv = android.graphics.Canvas(small)
+            val p = android.graphics.Paint().apply { color = android.graphics.Color.MAGENTA; style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
+            cv.drawCircle(x * sc, y * sc, 14f, p)
+            File(File(dir, curId), "treffer_$shots.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 55, it) }
+        }
     }
 
     /** Fehlerstelle merken: Zeile plus verkleinerter Screenshot */

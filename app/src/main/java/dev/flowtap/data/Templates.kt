@@ -963,7 +963,8 @@ object Templates {
            "y": 0.2,
            "w": 0.84,
            "h": 0.55
-          }
+          },
+          "text": "Metin"
          },
          "ms": 100,
          "note": "Metin sichtbar?",
@@ -995,7 +996,8 @@ object Templates {
          "y": 0.2,
          "w": 0.84,
          "h": 0.55
-        }
+        },
+        "text": "Metin"
        },
        "ms": 100,
        "note": "Metin nach dem letzten Schwenk?",
@@ -1034,7 +1036,8 @@ object Templates {
        "w": 0.84,
        "h": 0.55
       },
-      "threshold": 0.0009
+      "threshold": 0.0009,
+      "text": "Metin"
      },
      "timeoutMs": 2000,
      "value": 0,
@@ -1095,7 +1098,8 @@ object Templates {
            "w": 0.84,
            "h": 0.55
           },
-          "threshold": 0.0009
+          "threshold": 0.0009,
+          "text": "Metin"
          },
          "body": [
           {
@@ -1108,7 +1112,8 @@ object Templates {
              "w": 0.84,
              "h": 0.55
             },
-            "threshold": 0.0009
+            "threshold": 0.0009,
+            "text": "Metin"
            },
            "timeoutMs": 1000,
            "value": 0,
@@ -1601,7 +1606,8 @@ object Templates {
           "w": 0.84,
           "h": 0.55
          },
-         "threshold": 0.0009
+         "threshold": 0.0009,
+         "text": "Metin"
         },
         "body": [
          {
@@ -1619,7 +1625,8 @@ object Templates {
             "w": 0.84,
             "h": 0.55
            },
-           "threshold": 0.0009
+           "threshold": 0.0009,
+           "text": "Metin"
           },
           "note": "Vorher Texte merken"
          },

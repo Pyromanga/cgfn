@@ -235,6 +235,19 @@ class Engine(
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
                 val rf = android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())
+                if (c.text.isNotBlank()) {
+                    // 1. Stufe: Namensschild ("Metin ...") per Texterkennung, darunter den Stein suchen
+                    val key = norm(c.text)
+                    val labels = textLines(Region(0f, 0.08f, 1f, 0.66f)).filter { norm(it.first).contains(key) }
+                        .sortedBy { kotlin.math.abs(it.second.first - f.width / 2f) }
+                    for (lb in labels) {
+                        val st = runCatching { Vision.stoneBelow(f, lb.second.first, lb.second.second) }.getOrNull()
+                        val px = st?.first ?: lb.second.first
+                        val py = st?.second ?: (lb.second.second + 0.10f * f.height)
+                        RunRecorder.shot("Name '${lb.first.take(24)}'" + (if (st == null) " (kein Stein gefunden, Schaetzung)" else " -> Stein"), f, px, py)
+                        return Hit(true, px, py, "Namensschild + Stein")
+                    }
+                }
                 val minA = if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f
                 val l1 = runCatching { Vision.glowAll(f, rf, minA) }.getOrDefault(emptyList())
                 if (l1.isEmpty()) return Hit(false, info = "nichts leuchtet")
@@ -245,7 +258,7 @@ class Engine(
                 val l2 = runCatching { Vision.glowAll(f2, rf, minA) }.getOrDefault(emptyList())
                 val tol = f2.width * 0.03f
                 val stable = l2.firstOrNull { q -> l1.any { p -> kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol } }
-                if (stable == null) Hit(false, info = "Leuchten bewegt sich (kein Metin)") else Hit(true, stable.first, stable.second, "Leuchten (steht still)")
+                if (stable == null) Hit(false, info = "Leuchten bewegt sich (kein Metin)") else { RunRecorder.shot("Leuchtfleck (Farbe)", f2, stable.first, stable.second); Hit(true, stable.first, stable.second, "Leuchten (steht still)") }
             }
             CondType.PIXEL -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
