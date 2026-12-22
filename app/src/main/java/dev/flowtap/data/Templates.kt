@@ -1102,7 +1102,7 @@ object Templates {
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt.",
+   "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Angriff wird nur gedrueckt, wenn die Figur steht (beim Hinlaufen greift sie von selbst an, sobald sie da ist).",
    "steps": [
     {
      "type": "SET_VAR",
@@ -1328,12 +1328,39 @@ object Templates {
          "note": "Kampf: solange Ziel-Leiste sichtbar",
          "body": [
           {
-           "type": "LONG_PRESS",
-           "x": 0.916,
-           "y": 0.791,
-           "holdMs": 2500,
-           "ms": 100,
-           "note": "Angriff halten"
+           "type": "IF",
+           "cond": {
+            "type": "MOTION",
+            "threshold": 0.1,
+            "region": {
+             "x": 0.2,
+             "y": 0.2,
+             "w": 0.6,
+             "h": 0.5
+            }
+           },
+           "ms": 150,
+           "note": "Figur noch unterwegs?",
+           "body": [
+            {
+             "type": "LOG",
+             "text": "Figur laeuft noch - kein Angriff"
+            },
+            {
+             "type": "WAIT",
+             "ms": 500
+            }
+           ],
+           "elseBody": [
+            {
+             "type": "LONG_PRESS",
+             "x": 0.916,
+             "y": 0.791,
+             "holdMs": 2500,
+             "ms": 100,
+             "note": "Angriff halten"
+            }
+           ]
           },
           {
            "type": "CALL",
