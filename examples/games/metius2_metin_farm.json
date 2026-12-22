@@ -216,7 +216,7 @@
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Doppelklick auf den leuchtenden Metin, dann Angriff halten + schnell Aufheben, bis die Ziel-Leiste oben verschwindet (max. 90 s). Setzt 'gekillt' = 1, wenn er gestorben ist.",
+   "description": "Doppelklick auf den leuchtenden Metin, dann Angriff halten (NICHT aufheben, sonst laeuft die Figur zu Beute weg), bis die Ziel-Leiste oben verschwindet (max. 90 s). Setzt 'gekillt' = 1, wenn er gestorben ist.",
    "steps": [
     {
      "type": "TAP_IMAGE",
@@ -317,15 +317,12 @@
          "note": "Name sichtbar?"
         },
         {
-         "type": "COMBO",
+         "type": "LONG_PRESS",
          "x": 0.916,
          "y": 0.791,
-         "x2": 0.692,
-         "y2": 0.631,
          "holdMs": 2500,
-         "count": 6,
          "ms": 100,
-         "note": "Schlagen + Aufheben"
+         "note": "Angriff halten"
         }
        ]
       },
