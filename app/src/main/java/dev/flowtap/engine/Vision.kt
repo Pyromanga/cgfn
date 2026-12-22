@@ -57,6 +57,11 @@ object Vision {
         val found = cs.map { Pair(it, Imgproc.contourArea(it)) }.filter { it.second / total >= minArea }.sortedByDescending { it.second }.take(6)
         for ((c, a) in found) {
             val bb = Imgproc.boundingRect(c)
+            // Textzeilen (Namen, Lv-Anzeigen) sind lang und flach, Metins eher kompakt
+            if (bb.width > 2.8 * bb.height) continue
+            // Der eigene Namensbalken steht immer mittig oben ueber dem Charakter und bleibt still
+            val fx = (bb.x + bb.width / 2f) / sm.width; val fy = (bb.y + bb.height / 2f) / sm.height
+            if (fx in 0.40f..0.62f && fy in 0.34f..0.46f) continue
             // Der Stein selbst ist der weisse/heisse Kern im Leuchtfleck, nicht der Nebel drumherum
             var n = 0; var sx = 0L; var sy = 0L
             for (yy in bb.y until (bb.y + bb.height).coerceAtMost(hsv.rows())) for (xx in bb.x until (bb.x + bb.width).coerceAtMost(hsv.cols())) {
