@@ -1020,7 +1020,7 @@ object Templates {
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Doppelklick auf den leuchtenden Metin, dann Angriff halten (NICHT aufheben, sonst laeuft die Figur zu Beute weg), bis die Ziel-Leiste oben verschwindet (max. 90 s). Setzt 'gekillt' = 1, wenn er gestorben ist.",
+   "description": "Doppelklick auf den leuchtenden Metin. Dann warten, bis die Figur angekommen ist und die Ziel-Leiste oben erscheint (Laufen wird an der Bildbewegung erkannt, max. 25 s; steht sie still ohne Leiste, wird neu getippt). Dann Angriff halten bis die Leiste weg ist. Setzt 'gekillt' = 1.",
    "steps": [
     {
      "type": "TAP_IMAGE",
@@ -1036,11 +1036,11 @@ object Templates {
      "timeoutMs": 2000,
      "value": 0,
      "count": 2,
-     "ms": 900,
+     "ms": 700,
      "note": "Doppelklick auf den Metin"
     },
     {
-     "type": "WAIT_COND",
+     "type": "WHILE",
      "cond": {
       "type": "IMAGE",
       "template": "asset:target_bar",
@@ -1050,11 +1050,83 @@ object Templates {
        "y": 0.0,
        "w": 0.32,
        "h": 0.17
-      }
+      },
+      "negate": true
      },
-     "timeoutMs": 3000,
+     "value": 25,
      "ms": 100,
-     "note": "Ziel gewaehlt? (Leiste oben)"
+     "note": "Hinlaufen, bis die Ziel-Leiste erscheint",
+     "body": [
+      {
+       "type": "IF",
+       "cond": {
+        "type": "MOTION",
+        "threshold": 0.1,
+        "region": {
+         "x": 0.2,
+         "y": 0.2,
+         "w": 0.6,
+         "h": 0.5
+        }
+       },
+       "body": [
+        {
+         "type": "LOG",
+         "text": "Figur laeuft ..."
+        },
+        {
+         "type": "WAIT",
+         "ms": 500
+        }
+       ],
+       "ms": 150,
+       "note": "Bewegung?",
+       "elseBody": [
+        {
+         "type": "IF",
+         "cond": {
+          "type": "GLOW",
+          "region": {
+           "x": 0.08,
+           "y": 0.2,
+           "w": 0.84,
+           "h": 0.55
+          }
+         },
+         "body": [
+          {
+           "type": "TAP_IMAGE",
+           "cond": {
+            "type": "GLOW",
+            "region": {
+             "x": 0.08,
+             "y": 0.2,
+             "w": 0.84,
+             "h": 0.55
+            }
+           },
+           "timeoutMs": 1000,
+           "value": 0,
+           "count": 2,
+           "ms": 700,
+           "note": "Steht still: Metin erneut doppelt antippen"
+          }
+         ],
+         "ms": 150,
+         "note": "Metin noch sichtbar?",
+         "elseBody": [
+          {
+           "type": "LOG",
+           "text": "Metin nicht mehr sichtbar"
+          },
+          {
+           "type": "BREAK"
+          }
+         ]
+        }
+       ]
+      }
+     ]
     },
     {
      "type": "IF",
@@ -1085,41 +1157,8 @@ object Templates {
        },
        "value": 90,
        "ms": 100,
-       "note": "Solange Ziel-Leiste sichtbar",
+       "note": "Kampf: solange Ziel-Leiste sichtbar",
        "body": [
-        {
-         "type": "IF",
-         "cond": {
-          "type": "GLOW",
-          "region": {
-           "x": 0.08,
-           "y": 0.2,
-           "w": 0.84,
-           "h": 0.55
-          }
-         },
-         "body": [
-          {
-           "type": "TAP_IMAGE",
-           "cond": {
-            "type": "GLOW",
-            "region": {
-             "x": 0.08,
-             "y": 0.2,
-             "w": 0.84,
-             "h": 0.55
-            }
-           },
-           "timeoutMs": 300,
-           "value": 0,
-           "count": 2,
-           "ms": 200,
-           "note": "Doppelklick nachziehen"
-          }
-         ],
-         "ms": 150,
-         "note": "Name sichtbar?"
-        },
         {
          "type": "LONG_PRESS",
          "x": 0.916,
@@ -1145,7 +1184,7 @@ object Templates {
      "elseBody": [
       {
        "type": "LOG",
-       "text": "Metin nicht als Ziel gewaehlt"
+       "text": "Kein Kampf zustande gekommen"
       }
      ]
     }
@@ -1480,7 +1519,12 @@ object Templates {
 
     fun create(t: Tpl): Script? = runCatching {
         val root = Store.json.parseToJsonElement(t.json).jsonObject
-        val mods = (root["modules"]?.jsonArray ?: emptyList()).map { Store.json.decodeFromJsonElement<Script>(it).copy(id = newId(), module = true) }
+        val existing = Store.scripts.value.filter { it.module }.associateBy { it.name }
+        // gleicher Name = vorhandenen Baustein aktualisieren (bestehende Flows nutzen so automatisch die neue Version)
+        val mods = (root["modules"]?.jsonArray ?: emptyList()).map { e ->
+            val sc = Store.json.decodeFromJsonElement<Script>(e)
+            sc.copy(id = existing[sc.name]?.id ?: newId(), module = true)
+        }
         val ids = mods.associate { it.name to it.id }
         val assets = HashMap<String, String>()
         fun cnd(c: Cond): Cond = if (c.template.startsWith("asset:")) {

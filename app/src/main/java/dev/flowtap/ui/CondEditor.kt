@@ -112,6 +112,9 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = Cond
                 TextF("Paketname", c.text, { onChange(c.copy(text = it)) }, Modifier.fillMaxWidth())
                 TextButton(onClick = { appPick = true }) { Text("Aus App-Liste waehlen") }
             }
+            CondType.MOTION -> {
+                Text("Stimmt, wenn sich das Bild im Bereich zwischen zwei Aufnahmen stark aendert (z.B. Figur laeuft). Schwelle = Anteil geaenderter Pixel.", style = MaterialTheme.typography.bodySmall)
+            }
             CondType.GLOW -> {
                 Text("Findet einen leuchtenden Fleck (gelb-gruene oder Feuer-Aura, z.B. Metin). Nur der Bereich oben zaehlt.", style = MaterialTheme.typography.bodySmall)
             }

@@ -52,6 +52,26 @@ object Vision {
         return Pair((bb.x + bb.width / 2f) / sc, (bb.y + bb.height / 2f) / sc)
     }
 
+    /** Anteil der Pixel im Rechteck, die sich zwischen a und b deutlich geaendert haben (0..1) */
+    fun motion(a: Bitmap, b: Bitmap, r: android.graphics.RectF): Float {
+        val W = 96
+        val sc = W / a.width.toFloat()
+        val h = (a.height * sc).toInt().coerceAtLeast(8)
+        val pa = IntArray(W * h); val pb = IntArray(W * h)
+        Bitmap.createScaledBitmap(a, W, h, true).getPixels(pa, 0, W, 0, 0, W, h)
+        Bitmap.createScaledBitmap(b, W, h, true).getPixels(pb, 0, W, 0, 0, W, h)
+        val x0 = (r.left * sc).toInt().coerceIn(0, W - 1); val x1 = (r.right * sc).toInt().coerceIn(x0 + 1, W)
+        val y0 = (r.top * sc).toInt().coerceIn(0, h - 1); val y1 = (r.bottom * sc).toInt().coerceIn(y0 + 1, h)
+        var ch = 0; var n = 0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val p = pa[y * W + x]; val q = pb[y * W + x]
+            val d = maxOf(kotlin.math.abs(((p shr 16) and 255) - ((q shr 16) and 255)), kotlin.math.abs(((p shr 8) and 255) - ((q shr 8) and 255)), kotlin.math.abs((p and 255) - (q and 255)))
+            if (d > 30) ch++
+            n++
+        }
+        return if (n == 0) 0f else ch.toFloat() / n
+    }
+
     fun ensure() {
         if (!ready) ready = OpenCVLoader.initLocal()
     }

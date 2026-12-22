@@ -220,6 +220,17 @@ class Engine(
                 val n = dev.findNode(c.text, c.viewId)
                 if (n == null) Hit(false, info = "Element nicht da") else Hit(true, n.cx, n.cy, n.text.take(24))
             }
+            CondType.MOTION -> {
+                invalidate()
+                val a = frame() ?: return Hit(false, info = "kein Screenshot")
+                delay(320)
+                invalidate()
+                val b = frame() ?: return Hit(false, info = "kein Screenshot")
+                val rc = Vision.rect(b, c.region.x, c.region.y, c.region.w, c.region.h)
+                val ratio = Vision.motion(a, b, android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat()))
+                val thr = if (c.threshold in 0.01f..0.6f) c.threshold else 0.10f
+                Hit(ratio >= thr, info = "Bewegung ${(ratio * 100).toInt()}%")
+            }
             CondType.GLOW -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
