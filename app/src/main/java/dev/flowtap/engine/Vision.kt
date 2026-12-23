@@ -121,6 +121,10 @@ object Vision {
         val gf = Mat(); g.convertTo(gf, org.opencv.core.CvType.CV_32F)
         val bg = Mat(); Imgproc.GaussianBlur(gf, bg, org.opencv.core.Size(0.0, 0.0), 20.0)
         val diff = Mat(); Core.absdiff(gf, bg, diff)
+        // Die Spielfigur steht immer in Bildmitte (Kamera folgt ihr) und darf nicht als Stein zaehlen
+        val px0 = ((0.41f * bw - x0) * sc).toInt().coerceIn(0, diff.cols()); val px1 = ((0.58f * bw - x0) * sc).toInt().coerceIn(0, diff.cols())
+        val py0 = ((0.40f * bh - y0) * sc).toInt().coerceIn(0, diff.rows()); val py1 = ((0.68f * bh - y0) * sc).toInt().coerceIn(0, diff.rows())
+        if (px1 > px0 && py1 > py0) diff.submat(py0, py1, px0, px1).setTo(org.opencv.core.Scalar(0.0))
         val m = Mat(); Imgproc.threshold(diff, m, 28.0, 255.0, Imgproc.THRESH_BINARY)
         val m8 = Mat(); m.convertTo(m8, org.opencv.core.CvType.CV_8U)
         val k = Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(5.0, 5.0))
