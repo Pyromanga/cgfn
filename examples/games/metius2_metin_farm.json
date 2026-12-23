@@ -618,7 +618,7 @@
   {
    "name": "M2 Kanal wechseln",
    "module": true,
-   "description": "Findet Zahnrad und Fenster-X per Bild und die Kanalzeile per Text, unabhaengig von der Position der Liste. Keine festen Koordinaten.",
+   "description": "Findet Zahnrad und Fenster-X per Bild und die Kanalzeile per Text, unabhaengig von der Position der Liste. Keine festen Koordinaten. Bleibt die Kanalliste offen (z.B. beim Wechsel in den aktuellen Kanal), wird sie bis zu 3 Mal geschlossen.",
    "steps": [
     {
      "type": "IF",
@@ -884,37 +884,85 @@
      "note": "Laden"
     },
     {
-     "type": "IF",
-     "cond": {
-      "type": "IMAGE",
-      "template": "asset:win_close",
-      "threshold": 0.7,
-      "region": {
-       "x": 0.6,
-       "y": 0.0,
-       "w": 0.4,
-       "h": 0.7
-      }
-     },
-     "ms": 150,
-     "note": "Liste noch offen? X per Bild",
+     "type": "LOOP",
+     "count": 3,
+     "note": "Liste schliessen (auch wenn man schon im Kanal ist)",
      "body": [
       {
-       "type": "TAP_IMAGE",
+       "type": "IF",
        "cond": {
-        "type": "IMAGE",
-        "template": "asset:win_close",
-        "threshold": 0.7,
+        "type": "TEXT",
+        "text": "Kanäle",
         "region": {
          "x": 0.6,
          "y": 0.0,
          "w": 0.4,
-         "h": 0.7
+         "h": 0.85
         }
        },
-       "timeoutMs": 1500,
-       "ms": 600,
-       "note": "X per Bild"
+       "ms": 100,
+       "note": "Liste noch offen?",
+       "body": [
+        {
+         "type": "IF",
+         "cond": {
+          "type": "IMAGE",
+          "template": "asset:win_close",
+          "threshold": 0.7,
+          "region": {
+           "x": 0.6,
+           "y": 0.0,
+           "w": 0.4,
+           "h": 0.7
+          }
+         },
+         "ms": 100,
+         "note": "X per Bild",
+         "body": [
+          {
+           "type": "TAP_IMAGE",
+           "cond": {
+            "type": "IMAGE",
+            "template": "asset:win_close",
+            "threshold": 0.7,
+            "region": {
+             "x": 0.6,
+             "y": 0.0,
+             "w": 0.4,
+             "h": 0.7
+            }
+           },
+           "timeoutMs": 1500,
+           "ms": 700,
+           "note": "X per Bild"
+          }
+         ],
+         "elseBody": [
+          {
+           "type": "TAP_IMAGE",
+           "cond": {
+            "type": "TEXT",
+            "text": "Kanäle",
+            "region": {
+             "x": 0.6,
+             "y": 0.0,
+             "w": 0.4,
+             "h": 0.85
+            }
+           },
+           "text": "x0.965",
+           "timeoutMs": 1500,
+           "ms": 700,
+           "note": "X in der Zeile der Ueberschrift (Ersatz)"
+          }
+         ]
+        }
+       ],
+       "elseBody": [
+        {
+         "type": "BREAK"
+        }
+       ]
       }
      ]
     },

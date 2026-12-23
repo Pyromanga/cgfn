@@ -414,7 +414,9 @@ class Engine(
                 if (hit.found) {
                     repeat(s.count.coerceIn(1, 5)) { i ->
                         if (i > 0) delay(110)
-                        tapAt(hit.x, hit.y + s.value / 1000f * h)
+                        // text = "x0.96": waagerechte Position fest vorgeben (z.B. X-Knopf in der Zeile eines Textes)
+                        val tx = if (s.text.startsWith("x")) s.text.drop(1).toFloatOrNull()?.let { it * w } else null
+                        tapAt(tx ?: hit.x, hit.y + s.value / 1000f * h)
                     }
                     log("Bild ${s.cond.template.take(4)} gefunden (${hit.info}) -> Tap")
                     post(s)
