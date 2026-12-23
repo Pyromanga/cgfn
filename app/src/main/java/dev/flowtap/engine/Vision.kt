@@ -63,7 +63,7 @@ object Vision {
             if (bb.width > 2.8 * bb.height) continue
             // Der eigene Namensbalken steht immer mittig oben ueber dem Charakter und bleibt still
             val fx = (bb.x + bb.width / 2f) / sm.width; val fy = (bb.y + bb.height / 2f) / sm.height
-            if (fx in 0.38f..0.62f && fy in 0.28f..0.68f) continue  // Figur, Namensbalken und die gelben Schadenszahlen, die ueber ihr aufsteigen
+            if (fx in 0.40f..0.62f && fy in 0.34f..0.46f) continue
             // Der Stein selbst ist der weisse/heisse Kern im Leuchtfleck, nicht der Nebel drumherum
             var n = 0; var sx = 0L; var sy = 0L
             for (yy in bb.y until (bb.y + bb.height).coerceAtMost(hsv.rows())) for (xx in bb.x until (bb.x + bb.width).coerceAtMost(hsv.cols())) {

@@ -259,12 +259,14 @@ class Engine(
                 val l1 = runCatching { Vision.glowAll(f, rf, minA, c.text.isBlank()) }.getOrDefault(emptyList())
                 if (l1.isEmpty()) return Hit(false, info = "nichts leuchtet")
                 // Metins stehen still. Schadenszahlen, Yang-Texte und Effekte wandern oder verschwinden: zweites Bild nach 350 ms muss denselben Fleck zeigen
-                delay(350)
+                delay(450)
                 invalidate()
                 val f2 = frame() ?: return Hit(false, info = "kein Screenshot")
                 val l2 = runCatching { Vision.glowAll(f2, rf, minA, c.text.isBlank()) }.getOrDefault(emptyList())
-                val tol = f2.width * 0.03f
-                val stable = l2.firstOrNull { q -> !blockedByUi(q.first, q.second, f2.width, f2.height) && l1.any { p -> kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol } }
+                // Schadenszahlen steigen auf und verblassen, Metins stehen fest: Position auf 1,5 % der Bildbreite und aehnliche Groesse verlangen
+                val tol = f2.width * 0.015f
+                val stable = l2.firstOrNull { q -> !blockedByUi(q.first, q.second, f2.width, f2.height) && l1.any { p ->
+                    kotlin.math.abs(p.first - q.first) <= tol && kotlin.math.abs(p.second - q.second) <= tol && q.third in p.third * 0.6f..p.third * 1.6f } }
                 if (stable == null) Hit(false, info = "Leuchten bewegt sich (kein Metin)") else { RunRecorder.shot("Leuchtfleck (Farbe)", f2, stable.first, stable.second); Hit(true, stable.first, stable.second, "Leuchten (steht still)") }
             }
             CondType.PIXEL -> {
