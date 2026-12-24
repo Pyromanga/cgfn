@@ -80,8 +80,20 @@ class Engine(
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
     private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
         val x = px / w; val y = py / h
-        val jx = (x - 0.13f) / 0.063f; val jy = (y - 0.727f) / 0.139f
-        return (jx * jx + jy * jy < 1f) || (x > 0.55f && y > 0.55f) || (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.80f
+        // Bedienelemente als Ellipsen (Mitte x, y, Radius x, y in Bruchteilen der Bildgroesse): Joystick, Sattel, Hand, "Hinzufuegen", Skill-Raster, Angriff
+        val ui = floatArrayOf(
+            0.130f, 0.727f, 0.063f, 0.139f,
+            0.617f, 0.630f, 0.032f, 0.070f, 0.692f, 0.630f, 0.032f, 0.070f, 0.848f, 0.623f, 0.034f, 0.075f,
+            0.596f, 0.774f, 0.033f, 0.072f, 0.659f, 0.774f, 0.033f, 0.072f, 0.723f, 0.774f, 0.033f, 0.072f, 0.786f, 0.774f, 0.033f, 0.072f,
+            0.596f, 0.914f, 0.033f, 0.072f, 0.659f, 0.914f, 0.033f, 0.072f, 0.723f, 0.914f, 0.033f, 0.072f, 0.786f, 0.914f, 0.033f, 0.072f,
+            0.916f, 0.790f, 0.056f, 0.125f)
+        var i = 0
+        while (i < ui.size) {
+            val dx = (x - ui[i]) / ui[i + 2]; val dy = (y - ui[i + 1]) / ui[i + 3]
+            if (dx * dx + dy * dy < 1f) return true
+            i += 4
+        }
+        return (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.90f
     }
 
     private fun norm(t: String) = t.lowercase().filter { it.isLetterOrDigit() }

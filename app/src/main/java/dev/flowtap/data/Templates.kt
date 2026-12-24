@@ -1102,7 +1102,7 @@ object Templates {
   {
    "name": "M2 Metin toeten",
    "module": true,
-   "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt: sobald die Figur am Metin ist, greift sie von selbst an.",
+   "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt.",
    "steps": [
     {
      "type": "SET_VAR",
@@ -1325,11 +1325,25 @@ object Templates {
          },
          "value": 90,
          "ms": 100,
-         "note": "Kampf: warten, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
+         "note": "Kampf: Beute schon einsammeln, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
          "body": [
           {
+           "type": "LOOP",
+           "count": 3,
+           "note": "Aufheben-Knopf",
+           "body": [
+            {
+             "type": "TAP",
+             "x": 0.692,
+             "y": 0.631,
+             "ms": 350,
+             "note": "Hand"
+            }
+           ]
+          },
+          {
            "type": "WAIT",
-           "ms": 1500,
+           "ms": 700,
            "note": "Figur kaempft von selbst"
           },
           {
@@ -1386,6 +1400,85 @@ object Templates {
      "count": 6,
      "ms": 900,
      "note": "Uebriges anlaufen und aufheben"
+    }
+   ]
+  },
+  {
+   "name": "M2 Runde",
+   "module": true,
+   "description": "Eine Runde: Metin suchen, wenn einer da ist toeten, danach einsammeln. Wird vor dem ersten Kanalwechsel und nach jedem Wechsel ausgefuehrt.",
+   "steps": [
+    {
+     "type": "CALL",
+     "text": "@M2 Metin suchen",
+     "ms": 200
+    },
+    {
+     "type": "IF",
+     "cond": {
+      "type": "GLOW",
+      "region": {
+       "x": 0.08,
+       "y": 0.2,
+       "w": 0.84,
+       "h": 0.55
+      },
+      "threshold": 0.0009,
+      "text": "Metin"
+     },
+     "body": [
+      {
+       "type": "SET_VAR",
+       "name": "gekillt",
+       "value": 0
+      },
+      {
+       "type": "SNAP_TEXT",
+       "cond": {
+        "type": "GLOW",
+        "region": {
+         "x": 0.08,
+         "y": 0.2,
+         "w": 0.84,
+         "h": 0.55
+        },
+        "threshold": 0.0009,
+        "text": "Metin"
+       },
+       "note": "Vorher Texte merken"
+      },
+      {
+       "type": "CALL",
+       "text": "@M2 Metin toeten",
+       "ms": 300
+      },
+      {
+       "type": "IF",
+       "note": "Nur nach erfolgreichem Kill",
+       "ms": 100,
+       "cond": {
+        "type": "VAR",
+        "varName": "gekillt",
+        "op": "==",
+        "value": 1
+       },
+       "body": [
+        {
+         "type": "CALL",
+         "text": "@M2 Metin Beute",
+         "ms": 300
+        }
+       ]
+      }
+     ],
+     "ms": 150,
+     "note": "Metin da?",
+     "elseBody": [
+      {
+       "type": "LOG",
+       "text": "Kein Metin gefunden - weiter zum naechsten Kanal"
+      }
+     ]
     }
    ]
   },
@@ -1764,6 +1857,15 @@ object Templates {
     "ms": 300
    },
    {
+    "type": "LOG",
+    "text": "Erst hier schauen, bevor gehoppt wird"
+   },
+   {
+    "type": "CALL",
+    "text": "@M2 Runde",
+    "ms": 300
+   },
+   {
     "type": "LOOP",
     "count": 0,
     "note": "Endlos",
@@ -1804,75 +1906,8 @@ object Templates {
        },
        {
         "type": "CALL",
-        "text": "@M2 Metin suchen",
-        "ms": 200
-       },
-       {
-        "type": "IF",
-        "cond": {
-         "type": "GLOW",
-         "region": {
-          "x": 0.08,
-          "y": 0.2,
-          "w": 0.84,
-          "h": 0.55
-         },
-         "threshold": 0.0009,
-         "text": "Metin"
-        },
-        "body": [
-         {
-          "type": "SET_VAR",
-          "name": "gekillt",
-          "value": 0
-         },
-         {
-          "type": "SNAP_TEXT",
-          "cond": {
-           "type": "GLOW",
-           "region": {
-            "x": 0.08,
-            "y": 0.2,
-            "w": 0.84,
-            "h": 0.55
-           },
-           "threshold": 0.0009,
-           "text": "Metin"
-          },
-          "note": "Vorher Texte merken"
-         },
-         {
-          "type": "CALL",
-          "text": "@M2 Metin toeten",
-          "ms": 300
-         },
-         {
-          "type": "IF",
-          "note": "Nur nach erfolgreichem Kill",
-          "ms": 100,
-          "cond": {
-           "type": "VAR",
-           "varName": "gekillt",
-           "op": "==",
-           "value": 1
-          },
-          "body": [
-           {
-            "type": "CALL",
-            "text": "@M2 Metin Beute",
-            "ms": 300
-           }
-          ]
-         }
-        ],
-        "ms": 150,
-        "note": "Metin da?",
-        "elseBody": [
-         {
-          "type": "LOG",
-          "text": "Kein Metin gefunden - weiter zum naechsten Kanal"
-         }
-        ]
+        "text": "@M2 Runde",
+        "ms": 300
        }
       ]
      }
