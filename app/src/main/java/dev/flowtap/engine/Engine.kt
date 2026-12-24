@@ -269,13 +269,17 @@ class Engine(
                     }
                 }
                 val minA = if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f
-                val l1 = runCatching { Vision.glowAll(f, rf, minA, c.text.isBlank()) }.getOrDefault(emptyList())
+                fun glows(bm: android.graphics.Bitmap): List<Triple<Float, Float, Float>> = runCatching {
+                    // Im Namensmodus zaehlt Gold nur bei sehr grossen Flecken (Metin direkt vor der Figur, Schild ausserhalb des Bildes)
+                    Vision.glowAll(bm, rf, minA, c.text.isBlank()) + (if (c.text.isNotBlank()) Vision.glowAll(bm, rf, 0.02f, true) else emptyList())
+                }.getOrDefault(emptyList())
+                val l1 = glows(f)
                 if (l1.isEmpty()) return Hit(false, info = "nichts leuchtet")
                 // Metins stehen still. Schadenszahlen, Yang-Texte und Effekte wandern oder verschwinden: zweites Bild nach 350 ms muss denselben Fleck zeigen
                 delay(450)
                 invalidate()
                 val f2 = frame() ?: return Hit(false, info = "kein Screenshot")
-                val l2 = runCatching { Vision.glowAll(f2, rf, minA, c.text.isBlank()) }.getOrDefault(emptyList())
+                val l2 = glows(f2)
                 // Schadenszahlen steigen auf und verblassen, Metins stehen fest: Position auf 1,5 % der Bildbreite und aehnliche Groesse verlangen
                 val tol = f2.width * 0.015f
                 val stable = l2.firstOrNull { q -> !blockedByUi(q.first, q.second, f2.width, f2.height) && l1.any { p ->

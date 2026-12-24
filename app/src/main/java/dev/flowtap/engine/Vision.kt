@@ -93,6 +93,9 @@ object Vision {
         var ch = 0; var n = 0
         for (y in y0 until y1) for (x in x0 until x1) {
             val p = pa[y * W + x]; val q = pb[y * W + x]
+            // Flackernde gelb-orange Auren (Metin-Leuchten) nicht als Bewegung der Figur werten
+            val pr = (p shr 16) and 255; val pbl = p and 255; val qr = (q shr 16) and 255; val qbl = q and 255
+            if ((pr >= 170 && pbl <= 110 && pr - pbl >= 100) || (qr >= 170 && qbl <= 110 && qr - qbl >= 100)) continue
             val d = maxOf(kotlin.math.abs(((p shr 16) and 255) - ((q shr 16) and 255)), kotlin.math.abs(((p shr 8) and 255) - ((q shr 8) and 255)), kotlin.math.abs((p and 255) - (q and 255)))
             if (d > 30) ch++
             n++
@@ -139,7 +142,7 @@ object Vision {
             if (a < 30 || bb.width > 3.0 * bb.height) continue
             val dx = (bb.x + bb.width / 2.0) - 80.0
             val score = a * Math.exp(-(dx / 40.0) * (dx / 40.0))
-            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.58f) / sc + y0) /* Aura reicht nach oben: etwas unter der Mitte zielen */ }
+            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.68f) / sc + y0) /* Aura reicht nach oben: etwas unter der Mitte zielen */ }
         }
         listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
         return best

@@ -1220,7 +1220,7 @@ object Templates {
         "op": "==",
         "value": 0
        },
-       "value": 25,
+       "value": 12,
        "ms": 100,
        "note": "Hinlaufen, bis die Ziel-Leiste erscheint",
        "body": [
