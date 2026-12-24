@@ -139,7 +139,7 @@ object Vision {
             if (a < 30 || bb.width > 3.0 * bb.height) continue
             val dx = (bb.x + bb.width / 2.0) - 80.0
             val score = a * Math.exp(-(dx / 40.0) * (dx / 40.0))
-            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.58f) / sc + y0)  // Aura reicht nach oben: etwas unter der Mitte zielen }
+            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.58f) / sc + y0) /* Aura reicht nach oben: etwas unter der Mitte zielen */ }
         }
         listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
         return best
