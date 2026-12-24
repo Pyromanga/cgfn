@@ -80,7 +80,8 @@ class Engine(
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
     private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
         val x = px / w; val y = py / h
-        return (x < 0.20f && y > 0.58f) || (x > 0.55f && y > 0.55f) || (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.80f
+        val jx = (x - 0.13f) / 0.063f; val jy = (y - 0.727f) / 0.139f
+        return (jx * jx + jy * jy < 1f) || (x > 0.55f && y > 0.55f) || (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.80f
     }
 
     private fun norm(t: String) = t.lowercase().filter { it.isLetterOrDigit() }

@@ -111,7 +111,7 @@ object Vision {
         val x0 = (lx - 0.09f * bw).toInt().coerceAtLeast(0)
         val x1 = (lx + 0.09f * bw).toInt().coerceAtMost(bw)
         val y0 = (ly + 0.025f * bh).toInt().coerceAtLeast(0)
-        val y1 = minOf(ly + 0.30f * bh, 0.64f * bh).toInt().coerceAtMost(bh)
+        val y1 = minOf(ly + 0.36f * bh, if (x1 < 0.53f * bw) 0.88f * bh else 0.64f * bh).toInt().coerceAtMost(bh)
         if (x1 - x0 < 20 || y1 - y0 < 20) return null
         val roi = Bitmap.createBitmap(b, x0, y0, x1 - x0, y1 - y0)
         val sc = 160f / roi.width
@@ -139,7 +139,7 @@ object Vision {
             if (a < 30 || bb.width > 3.0 * bb.height) continue
             val dx = (bb.x + bb.width / 2.0) - 80.0
             val score = a * Math.exp(-(dx / 40.0) * (dx / 40.0))
-            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height / 2f) / sc + y0) }
+            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.58f) / sc + y0)  // Aura reicht nach oben: etwas unter der Mitte zielen }
         }
         listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
         return best
