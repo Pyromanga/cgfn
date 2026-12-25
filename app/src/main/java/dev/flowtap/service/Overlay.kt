@@ -177,6 +177,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
             addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }, btn("🧭 Erkunden") { startExplore() }))
+            addView(row(btn("🎞 Szene erfassen") { sceneCapture() }))
             addView(row(btn("🔍 HUD erfassen") { startExplore(true) }, btn("📤 Letzten Lauf teilen") { if (!dev.flowtap.engine.RunRecorder.shareLatestZip(svc.applicationContext)) RunLog.add("Noch kein Lauf gespeichert") }))
             addView(logView)
         }
@@ -693,6 +694,48 @@ class Overlay(private val svc: FlowAccessibilityService) {
 
     /** Fuegt "App starten" fuer die gerade geoeffnete App ein (danach 4 s warten) */
     /** Screenshot + Bedienelemente + Texte -> Analyse in der Bibliothek */
+    /** 5 s Vorlauf, dann 16 kleine Bilder in ca. 4 s (640 px, JPEG): zum Auswerten von Metin-Leuchten (Flackern, Farben) ohne Videodatei */
+    private fun sceneCapture() {
+        if (Runner.running.value) { RunLog.add("Erst den laufenden Flow stoppen"); return }
+        scope.launch {
+            setExpanded(false)
+            android.widget.Toast.makeText(svc, "Szene-Aufnahme startet in 5 s - Metin im Bild halten, Charakter nicht bewegen", android.widget.Toast.LENGTH_LONG).show()
+            delay(5000)
+            container.visibility = View.GONE
+            delay(450)
+            val ts = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+            val dir = java.io.File(svc.cacheDir, "szene_$ts").also { it.mkdirs() }
+            var n = 0
+            for (i in 0 until 16) {
+                val b = svc.screenshot()
+                if (b != null) {
+                    withContext(Dispatchers.Default) {
+                        val sm = android.graphics.Bitmap.createScaledBitmap(b, 640, (b.height * 640f / b.width).toInt(), true)
+                        java.io.File(dir, "f_%02d.jpg".format(i)).outputStream().use { sm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }
+                        if (i == 0) java.io.File(dir, "voll.jpg").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, it) }
+                    }
+                    n++
+                }
+                delay(150)
+            }
+            container.visibility = View.VISIBLE
+            if (n < 4) { RunLog.add("Szene: zu wenige Bilder (App sperrt Screenshots?)"); return@launch }
+            val share = java.io.File(svc.cacheDir, "share").also { it.mkdirs() }
+            val out = java.io.File(share, "flowtap_szene_$ts.zip")
+            java.util.zip.ZipOutputStream(out.outputStream().buffered()).use { z ->
+                dir.listFiles().orEmpty().sortedBy { it.name }.forEach { f -> z.putNextEntry(java.util.zip.ZipEntry(f.name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(svc, svc.packageName + ".files", out)
+            val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "application/zip"; putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                putExtra(android.content.Intent.EXTRA_TEXT, "FlowTap-Szene: $n Bilder in ca. 4 s (f_00..f_15.jpg) + voll.jpg. Bitte dazuschreiben, welcher Metin (Name) zu sehen ist.")
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            svc.startActivity(android.content.Intent.createChooser(i, "Szene teilen").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            dir.deleteRecursively()
+        }
+    }
+
     private fun analyze() {
         scope.launch {
             RunLog.add("Analyse: Menue blendet sich kurz aus ...")
