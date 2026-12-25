@@ -127,8 +127,8 @@
       "steps": [
         {
           "type": "WAIT",
-          "ms": 1200,
-          "note": "Ladebild weg"
+          "ms": 300,
+          "note": "kurz warten"
         },
         {
           "type": "TAP",
@@ -160,13 +160,13 @@
       "steps": [
         {
           "type": "LOOP",
-          "count": 3,
-          "note": "3 Neigungen: Horizont, flacher, Boden",
+          "count": 2,
+          "note": "2 Neigungen: Horizont, flacher",
           "body": [
             {
               "type": "LOOP",
-              "count": 9,
-              "note": "Einmal rundherum (8 Schwenks = 360 Grad, +1 Ueberlappung)",
+              "count": 6,
+              "note": "Einmal rundherum (6 Schwenks a ca. 60 Grad)",
               "body": [
                 {
                   "type": "IF",
@@ -191,9 +191,9 @@
                 },
                 {
                   "type": "SWIPE",
-                  "x": 0.39,
+                  "x": 0.35,
                   "y": 0.3,
-                  "x2": 0.61,
+                  "x2": 0.65,
                   "y2": 0.3,
                   "holdMs": 250,
                   "ms": 450,
@@ -663,6 +663,29 @@
             "text": "Metin"
           },
           "body": [
+            {
+              "type": "IF",
+              "cond": {
+                "type": "VAR",
+                "varName": "mount",
+                "op": "==",
+                "value": 0
+              },
+              "ms": 100,
+              "note": "Nur bei gefundenem Metin: Skills + aufsitzen",
+              "body": [
+                {
+                  "type": "CALL",
+                  "text": "@M2 Aufsitzen",
+                  "ms": 300
+                },
+                {
+                  "type": "SET_VAR",
+                  "name": "mount",
+                  "value": 1
+                }
+              ]
+            },
             {
               "type": "SET_VAR",
               "name": "gekillt",
@@ -1298,6 +1321,12 @@
         "text": "Erst hier schauen, bevor gehoppt wird"
       },
       {
+        "type": "SET_VAR",
+        "name": "mount",
+        "value": 1,
+        "note": "Start: Figur sitzt schon auf"
+      },
+      {
         "type": "CALL",
         "text": "@M2 Runde",
         "ms": 300
@@ -1512,9 +1541,10 @@
                 "ms": 300
               },
               {
-                "type": "CALL",
-                "text": "@M2 Aufsitzen",
-                "ms": 300
+                "type": "SET_VAR",
+                "name": "mount",
+                "value": 0,
+                "note": "Nach dem Wechsel abgesessen - erst aufsitzen, wenn ein Metin gefunden ist"
               },
               {
                 "type": "CALL",

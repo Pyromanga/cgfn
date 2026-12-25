@@ -196,7 +196,11 @@ class Engine(
         val W = dev.width.toFloat(); val H = dev.height.toFloat()
         tapAt(tx - 0.002f * W, ty + 0.056f * H); pause(500)
         var dropped = 0; var kept = 0
+        // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
+        val skipUntil = IntArray(6) { -1 }
+        val tall = mapOf("guisarme" to 3)
         for (r in 0 until 8) for (c in 0 until 6) {
+            if (r <= skipUntil[c]) continue
             val cx = tx + (-0.1013f + c * 0.0386f) * W
             val cy = ty + (0.122f + r * 0.0838f) * H
             invalidate()
@@ -213,6 +217,8 @@ class Engine(
                 kept++
                 log("Inventar: behalten \"${hit.first.take(24)}\"")
                 tapAt(0.603f * W, hit.second.second); pause(450)
+                val hn = norm(hit.first)
+                skipUntil[c] = r + ((tall.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
             } else {
                 dropped++
                 log("Inventar: droppe \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
