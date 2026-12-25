@@ -622,6 +622,11 @@
                   "text": "Metin tot"
                 },
                 {
+                  "type": "WAIT",
+                  "ms": 1200,
+                  "note": "Beute faellt erst kurz nach dem Tod"
+                },
+                {
                   "type": "SET_VAR",
                   "name": "gekillt",
                   "value": 1
@@ -1185,21 +1190,11 @@
           "note": "Inventar zu?",
           "body": [
             {
-              "type": "TAP_IMAGE",
-              "cond": {
-                "type": "IMAGE",
-                "template": "asset:hud_inventar",
-                "threshold": 0.7,
-                "region": {
-                  "x": 0.72,
-                  "y": 0.0,
-                  "w": 0.25,
-                  "h": 0.22
-                }
-              },
-              "timeoutMs": 3000,
-              "ms": 1000,
-              "note": "Truhe oben rechts"
+              "type": "TAP",
+              "x": 0.818,
+              "y": 0.061,
+              "ms": 1300,
+              "note": "Truhe (Inventar) oben rechts - fester HUD-Platz"
             }
           ]
         },

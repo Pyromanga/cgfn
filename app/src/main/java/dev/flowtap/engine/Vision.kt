@@ -72,7 +72,7 @@ object Vision {
         glowAll(b, r, minArea, true).firstOrNull()?.let { Pair(it.first, it.second) }
 
     /** Alle Leuchtflecke (groesster zuerst) als Triple(x, y, Flaeche) in Bildpixeln. */
-    fun glowAll(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f, gold: Boolean = true): List<Triple<Float, Float, Float>> {
+    fun glowAll(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f, gold: Boolean = true, excl: android.graphics.RectF? = null): List<Triple<Float, Float, Float>> {
         ensure()
         val W = 640
         val sc = W / b.width.toFloat()
@@ -123,6 +123,7 @@ object Vision {
             val cx: Float; val cy: Float
             if (n >= 4) { cx = sx.toFloat() / n; cy = sy.toFloat() / n }
             else { cx = bb.x + bb.width / 2f; cy = bb.y + bb.height * 0.6f }
+            if (excl != null && excl.contains(cx / sc, cy / sc)) continue
             out.add(Triple(cx / sc, cy / sc, (a / total).toFloat()))
         }
         listOf(src, rgb, hsv, m, mask).forEach { it.release() }
@@ -157,7 +158,7 @@ object Vision {
     }
 
     /** Flackernde Flaechen (zeitliche Streuung ueber mehrere Bilder): Metin-Auren, jede Farbe. Liefert Triple(x, y, Flaeche) in Bildpixeln, groesster zuerst. */
-    fun flicker(frames: List<Bitmap>, r: android.graphics.RectF): List<Triple<Float, Float, Float>> {
+    fun flicker(frames: List<Bitmap>, r: android.graphics.RectF, excl: android.graphics.RectF? = null): List<Triple<Float, Float, Float>> {
         ensure()
         if (frames.size < 3) return emptyList()
         val W = 320
@@ -187,6 +188,12 @@ object Vision {
         keep.submat(ry0, ry1, rx0, rx1).setTo(org.opencv.core.Scalar(255.0))
         fun zero(x0: Float, y0: Float, x1: Float, y1: Float) { keep.submat((y0 * H).toInt(), (y1 * H).toInt().coerceAtMost(H), (x0 * W).toInt(), (x1 * W).toInt().coerceAtMost(W)).setTo(org.opencv.core.Scalar(0.0)) }
         zero(0f, 0f, 0.20f, 0.32f); zero(0.70f, 0f, 1f, 0.42f); zero(0.55f, 0.5f, 1f, 1f); zero(0f, 0.55f, 0.20f, 0.90f); zero(0f, 0.88f, 1f, 1f); zero(0.35f, 0f, 0.65f, 0.14f)
+        // Figur samt Schwert-Leuchten (aus dem eigenen Namensschild abgeleitet) komplett ausblenden
+        if (excl != null) {
+            val ex0 = (excl.left * sc).toInt().coerceIn(0, W - 1); val ex1 = (excl.right * sc).toInt().coerceIn(ex0 + 1, W)
+            val ey0 = (excl.top * sc).toInt().coerceIn(0, H - 1); val ey1 = (excl.bottom * sc).toInt().coerceIn(ey0 + 1, H)
+            keep.submat(ey0, ey1, ex0, ex1).setTo(org.opencv.core.Scalar(0.0))
+        }
         val sdb = Mat(); Imgproc.GaussianBlur(sd, sdb, org.opencv.core.Size(0.0, 0.0), 1.5)
         val m = Mat(); Imgproc.threshold(sdb, m, 9.0, 255.0, Imgproc.THRESH_BINARY)
         val m8 = Mat(); m.convertTo(m8, org.opencv.core.CvType.CV_8U)
@@ -203,7 +210,7 @@ object Vision {
             // Die Figur in der Bildmitte (Reittier, Schwert) flackert auch im Leerlauf
             val cxf = (bb.x + bb.width / 2f) / W; val cyf = (bb.y + bb.height / 2f) / H
             if (cxf in 0.37f..0.60f && cyf in 0.18f..0.80f) continue
-            out.add(Triple((bb.x + bb.width / 2f) / sc, (bb.y + bb.height * 0.62f) / sc, a.toFloat()))
+            out.add(Triple((bb.x + bb.width / 2f) / sc, (bb.y + bb.height * 0.72f) / sc, a.toFloat()))
         }
         listOf(sum, sq, mean, mean2, ex2, varm, sd, keep, sdb, m, m8).forEach { it.release() }
         return out.sortedByDescending { it.third }.take(4)

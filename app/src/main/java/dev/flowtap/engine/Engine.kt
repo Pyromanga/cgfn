@@ -190,15 +190,24 @@ class Engine(
         invalidate()
         val title = textLines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { norm(it.first).contains("inventar") }
         if (title == null) { log("Inventar nicht offen - Aufraeumen uebersprungen"); return }
-        val tx = title.second.first; val ty = title.second.second
+        var tx = title.second.first; var ty = title.second.second
         val W = dev.width.toFloat(); val H = dev.height.toFloat()
         tapAt(tx - 0.002f * W, ty + 0.056f * H); pause(500)
+        invalidate(); RunRecorder.fail("Inventar-Diagnose (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)", frame())
         var dropped = 0; var kept = 0
         // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
         val skipUntil = IntArray(6) { -1 }
+        var noPopup = 0
         val tall = mapOf("guisarme" to 3)
-        for (r in 0 until 8) for (c in 0 until 6) {
+        loop@ for (r in 0 until 8) for (c in 0 until 6) {
             if (r <= skipUntil[c]) continue
+            if (c == 0 && r > 0) {
+                // Fenster noch da und nicht verrutscht? Sonst abbrechen, statt ins Spiel zu tippen
+                invalidate()
+                val t2 = textLines(Region(0.45f, 0.02f, 0.55f, 0.40f)).firstOrNull { norm(it.first).contains("inventar") }
+                if (t2 == null) { log("Inventar-Fenster weg - Aufraeumen abgebrochen"); break@loop }
+                tx = t2.second.first; ty = t2.second.second
+            }
             val cx = tx + (-0.1013f + c * 0.0386f) * W
             val cy = ty + (0.122f + r * 0.0838f) * H
             invalidate()
@@ -218,7 +227,12 @@ class Engine(
             tapAt(cx, cy); pause(550); invalidate()
             val lines = textLines(Region(0.25f, 0.10f, 0.50f, 0.78f))
             val fall = lines.firstOrNull { norm(it.first).contains("fallenlassen") }
-            if (fall == null) { log("Platz ${c + 1}/${r + 1}: kein Popup"); continue }
+            if (fall == null) {
+                log("Platz ${c + 1}/${r + 1}: kein Popup")
+                if (++noPopup == 3) { RunRecorder.fail("Inventar: dreimal kein Popup", frame()); log("Inventar: kein Popup - Aufraeumen abgebrochen"); break@loop }
+                continue
+            }
+            noPopup = 0
             // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
             val hit = named.firstOrNull { l -> val t = norm(l.first); keep.any { fuzzyHas(t, it) } }
@@ -339,10 +353,16 @@ class Engine(
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
                 val rf = android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())
+                // Eigene Figur samt Schwert-Leuchten: aus dem eigenen Namensschild ("Lv: 18 Held To") abgeleitet, sonst Standardbox
+                val allLines = textLines(Region(0f, 0.08f, 1f, 0.66f))
+                val own = allLines.firstOrNull { val t = norm(it.first); t.contains("held") || t.contains("heid") }
+                val W0 = f.width.toFloat(); val H0 = f.height.toFloat()
+                val excl = if (own != null) android.graphics.RectF(own.second.first - 0.15f * W0, own.second.second - 0.10f * H0, own.second.first + 0.18f * W0, own.second.second + 0.52f * H0)
+                           else android.graphics.RectF(0.37f * W0, 0.18f * H0, 0.60f * W0, 0.80f * H0)
                 if (c.text.isNotBlank()) {
                     // 1. Stufe: Namensschild ("Metin ...") per Texterkennung, darunter den Stein suchen
                     val key = norm(c.text)
-                    val labels = textLines(Region(0f, 0.08f, 1f, 0.66f)).filter { norm(it.first).contains(key) }
+                    val labels = allLines.filter { norm(it.first).contains(key) }
                         .sortedBy { kotlin.math.abs(it.second.first - f.width / 2f) }
                     for (lb in labels) {
                         val st = runCatching { Vision.stoneBelow(f, lb.second.first, lb.second.second) }.getOrNull()
@@ -356,13 +376,13 @@ class Engine(
                 val minA = if (c.threshold in 0.0001f..0.02f) c.threshold else 0.0012f
                 fun glows(bm: android.graphics.Bitmap): List<Triple<Float, Float, Float>> = runCatching {
                     // Im Namensmodus zaehlt Gold nur bei sehr grossen Flecken (Metin direkt vor der Figur, Schild ausserhalb des Bildes)
-                    Vision.glowAll(bm, rf, minA, c.text.isBlank()) + (if (c.text.isNotBlank()) Vision.glowAll(bm, rf, 0.02f, true) else emptyList())
+                    Vision.glowAll(bm, rf, minA, c.text.isBlank(), excl) + (if (c.text.isNotBlank()) Vision.glowAll(bm, rf, 0.02f, true, excl) else emptyList())
                 }.getOrDefault(emptyList())
                 // Mehrere Bilder im Abstand von 150 ms: Metin-Auren flackern am selben Ort (Farbe egal), Glueckwuermchen sind duenne Punktspuren
                 val frames = arrayListOf(f)
                 repeat(3) { delay(150); invalidate(); frame()?.let { frames.add(it) } }
                 if (frames.size < 3) return Hit(false, info = "zu wenige Bilder")
-                val fl = runCatching { Vision.flicker(frames, rf) }.getOrDefault(emptyList())
+                val fl = runCatching { Vision.flicker(frames, rf, excl) }.getOrDefault(emptyList())
                 val fhit = fl.firstOrNull { !blockedByUi(it.first, it.second, f.width, f.height) }
                 if (fhit != null) {
                     RunRecorder.shot("Flackernde Aura (${(fhit.third * 1000).toInt()} Promille)", f, fhit.first, fhit.second)
