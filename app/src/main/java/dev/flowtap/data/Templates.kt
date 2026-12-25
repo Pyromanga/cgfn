@@ -1328,23 +1328,15 @@ object Templates {
          "note": "Kampf: Beute schon einsammeln, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
          "body": [
           {
-           "type": "LOOP",
-           "count": 3,
-           "note": "Aufheben-Knopf",
-           "body": [
-            {
-             "type": "TAP",
-             "x": 0.692,
-             "y": 0.631,
-             "ms": 350,
-             "note": "Hand"
-            }
-           ]
-          },
-          {
-           "type": "WAIT",
-           "ms": 700,
-           "note": "Figur kaempft von selbst"
+           "type": "COMBO",
+           "x": -1,
+           "y": 0,
+           "x2": 0.692,
+           "y2": 0.631,
+           "holdMs": 2400,
+           "count": 16,
+           "ms": 100,
+           "note": "Aufheben-Knopf 16x in 2,4 s"
           },
           {
            "type": "CALL",
@@ -1380,13 +1372,13 @@ object Templates {
   {
    "name": "M2 Metin Beute",
    "module": true,
-   "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts.",
+   "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts. Ignoriert den eigenen Namen (Held ...), Lv-Anzeigen und Meldungen wie 'Yang 123'.",
    "steps": [
     {
      "type": "TAP_NEW",
      "cond": {
       "type": "TEXT",
-      "text": "lv",
+      "text": "lv,ly,lu,held,heid",
       "region": {
        "x": 0.12,
        "y": 0.15,
@@ -1396,7 +1388,7 @@ object Templates {
      },
      "x": 0.692,
      "y": 0.631,
-     "value": 6,
+     "value": 10,
      "count": 6,
      "ms": 900,
      "note": "Uebriges anlaufen und aufheben"
@@ -1485,7 +1477,7 @@ object Templates {
   {
    "name": "M2 Kanal wechseln",
    "module": true,
-   "description": "Findet Zahnrad und Fenster-X per Bild und die Kanalzeile per Text, unabhaengig von der Position der Liste. Keine festen Koordinaten. Bleibt die Kanalliste offen (z.B. beim Wechsel in den aktuellen Kanal), wird sie bis zu 3 Mal geschlossen.",
+   "description": "Findet Zahnrad und Fenster-X per Bild und die Kanalzeile per Text, unabhaengig von der Position der Liste. Keine festen Koordinaten. Bleibt die Kanalliste offen (z.B. beim Wechsel in den aktuellen Kanal), wird sie bis zu 3 Mal geschlossen. Wartet nach dem Wechsel, bis das Ladebild (Live-Support-Knopf) weg ist.",
    "steps": [
     {
      "type": "IF",
@@ -1747,8 +1739,35 @@ object Templates {
     },
     {
      "type": "WAIT",
-     "ms": 3500,
-     "note": "Laden"
+     "ms": 1500,
+     "note": "Kurz warten"
+    },
+    {
+     "type": "WHILE",
+     "cond": {
+      "type": "TEXT",
+      "text": "Live-Support",
+      "region": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      }
+     },
+     "value": 30,
+     "ms": 100,
+     "note": "Ladebild abwarten",
+     "body": [
+      {
+       "type": "WAIT",
+       "ms": 500
+      }
+     ]
+    },
+    {
+     "type": "WAIT",
+     "ms": 900,
+     "note": "Spiel ist wieder da"
     },
     {
      "type": "LOOP",
@@ -1866,15 +1885,172 @@ object Templates {
     "ms": 300
    },
    {
-    "type": "LOOP",
-    "count": 0,
-    "note": "Endlos",
+    "type": "SET_VAR",
+    "name": "kanal",
+    "value": 0,
+    "note": "Aktuellen Kanal aus der Anzeige lesen"
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 1",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 1'?",
     "body": [
      {
       "type": "SET_VAR",
       "name": "kanal",
-      "value": 0
+      "value": 1
      },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 1"
+     }
+    ]
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 2",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 2'?",
+    "body": [
+     {
+      "type": "SET_VAR",
+      "name": "kanal",
+      "value": 2
+     },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 2"
+     }
+    ]
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 3",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 3'?",
+    "body": [
+     {
+      "type": "SET_VAR",
+      "name": "kanal",
+      "value": 3
+     },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 3"
+     }
+    ]
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 4",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 4'?",
+    "body": [
+     {
+      "type": "SET_VAR",
+      "name": "kanal",
+      "value": 4
+     },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 4"
+     }
+    ]
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 5",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 5'?",
+    "body": [
+     {
+      "type": "SET_VAR",
+      "name": "kanal",
+      "value": 5
+     },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 5"
+     }
+    ]
+   },
+   {
+    "type": "IF",
+    "cond": {
+     "type": "TEXT",
+     "text": "Kanal 6",
+     "region": {
+      "x": 0.8,
+      "y": 0.28,
+      "w": 0.2,
+      "h": 0.14
+     }
+    },
+    "ms": 100,
+    "note": "Anzeige 'Kanal 6'?",
+    "body": [
+     {
+      "type": "SET_VAR",
+      "name": "kanal",
+      "value": 6
+     },
+     {
+      "type": "LOG",
+      "text": "Start in Kanal 6"
+     }
+    ]
+   },
+   {
+    "type": "LOOP",
+    "count": 0,
+    "note": "Endlos",
+    "body": [
      {
       "type": "LOOP",
       "count": 6,
@@ -1884,6 +2060,24 @@ object Templates {
         "type": "ADD_VAR",
         "name": "kanal",
         "value": 1
+       },
+       {
+        "type": "IF",
+        "cond": {
+         "type": "VAR",
+         "varName": "kanal",
+         "op": "==",
+         "value": 7
+        },
+        "ms": 100,
+        "note": "Nach Kanal 6 wieder Kanal 1",
+        "body": [
+         {
+          "type": "SET_VAR",
+          "name": "kanal",
+          "value": 1
+         }
+        ]
        },
        {
         "type": "LOG",
