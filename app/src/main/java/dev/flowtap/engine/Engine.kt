@@ -193,7 +193,7 @@ class Engine(
         val title = textLines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { norm(it.first).contains("inventar") }
         if (title == null) { log("Inventar nicht offen - Aufraeumen uebersprungen"); return }
         val tx = title.second.first; val ty = title.second.second
-        val W = w.toFloat(); val H = h.toFloat()
+        val W = dev.width.toFloat(); val H = dev.height.toFloat()
         tapAt(tx - 0.002f * W, ty + 0.056f * H); pause(500)
         var dropped = 0; var kept = 0
         for (r in 0 until 8) for (c in 0 until 6) {
