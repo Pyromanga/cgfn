@@ -714,6 +714,15 @@ class Overlay(private val svc: FlowAccessibilityService) {
         }
         fun refresh() {
             items.removeAllViews()
+            Store.keepIcons.value.forEach { (id, rows) ->
+                val bmp = Store.keepIconBitmap(id)
+                items.addView(row(
+                    android.widget.ImageView(svc).apply { setImageBitmap(bmp); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)); setBackgroundColor(0xFF000000.toInt()) },
+                    TextView(svc).apply { text = "  Bild"; textSize = sp(13f); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
+                    btn("↕ $rows") { Store.setKeepRows(id, if (rows >= 3) 1 else rows + 1); refresh() },
+                    btn("✕") { Store.removeKeepIcon(id); refresh() }
+                ))
+            }
             Store.keepItems.value.forEach { name ->
                 items.addView(row(
                     TextView(svc).apply { text = name; textSize = sp(13f); setTextColor(Color.WHITE); setPadding(dp(6), dp(5), dp(6), dp(5)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
@@ -725,6 +734,40 @@ class Overlay(private val svc: FlowAccessibilityService) {
             val t = n.trim()
             if (t.isNotEmpty() && Store.keepItems.value.none { it.equals(t, true) }) Store.setKeep(Store.keepItems.value + t)
             refresh()
+        }
+        val picker = LinearLayout(svc).apply { orientation = LinearLayout.VERTICAL }
+        fun pickIcons() {
+            scope.launch {
+                keepView?.visibility = View.GONE; container.visibility = View.GONE
+                delay(450)
+                val b = svc.screenshot()
+                keepView?.visibility = View.VISIBLE; container.visibility = View.VISIBLE
+                if (b == null) { RunLog.add("Kein Screenshot moeglich"); return@launch }
+                val cx0 = (b.width * 0.55f).toInt(); val cy0 = (b.height * 0.04f).toInt()
+                val crop = Bitmap.createBitmap(b, cx0, cy0, b.width - cx0, (b.height * 0.34f).toInt())
+                val res = runCatching { Ocr.recognize(crop) }.getOrNull()
+                val ln = res?.textBlocks?.flatMap { it.lines }?.firstOrNull { it.text.lowercase().contains("inventar") && it.boundingBox != null }
+                if (ln == null) { RunLog.add("Inventar nicht offen - erst Inventar (Tab II) oeffnen"); return@launch }
+                val tx = cx0 + ln.boundingBox!!.exactCenterX(); val ty = cy0 + ln.boundingBox!!.exactCenterY()
+                val W = b.width.toFloat(); val H = b.height.toFloat()
+                val thumbs = ArrayList<Bitmap>()
+                for (r in 0 until 8) for (c in 0 until 6) {
+                    val fx = (tx + (-0.1013f + c * 0.0386f) * W) / W; val fy = (ty + (0.122f + r * 0.0838f) * H) / H
+                    if (Vision.slotFilled(b, fx, fy, 0.0386f, 0.0838f)) Vision.slotCrop(b, fx, fy, 0.0386f, 0.0838f)?.let { thumbs.add(it) }
+                }
+                picker.removeAllViews()
+                if (thumbs.isEmpty()) { RunLog.add("Keine Items im Inventar gefunden"); return@launch }
+                picker.addView(TextView(svc).apply { text = "Tippe das Item, das bleiben soll:"; textSize = sp(12f); setTextColor(0xFF9AA0A6.toInt()) })
+                thumbs.chunked(5).forEach { rowT ->
+                    picker.addView(row(*rowT.map { t ->
+                        android.widget.ImageView(svc).apply {
+                            setImageBitmap(t); setBackgroundColor(0xFF000000.toInt())
+                            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                            setOnClickListener { Store.addKeepIcon(t); picker.removeAllViews(); refresh(); RunLog.add("Item-Bild gespeichert") }
+                        } as View
+                    }.toTypedArray()))
+                }
+            }
         }
         fun fromPopup() {
             scope.launch {
@@ -749,7 +792,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(TextView(svc).apply { text = "🎒 Behalten (alles andere wird gedroppt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
             addView(items)
             addView(row(input, btn("＋") { add(input.text.toString()); input.setText("") }))
-            addView(row(btn("📷 Aus offenem Item") { fromPopup() }, btn("Fertig") { closeKeepDialog() }))
+            addView(picker)
+            addView(row(btn("🖼 Item aus Inventar") { pickIcons() }, btn("📷 Name aus Popup") { fromPopup() }))
+            addView(row(btn("Fertig") { closeKeepDialog() }))
         }
         val p = WindowManager.LayoutParams(
             minOf(dp(300), (svc.width * 0.8f).toInt()), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

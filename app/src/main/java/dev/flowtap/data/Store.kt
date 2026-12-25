@@ -46,6 +46,24 @@ object Store {
     val keepItems: StateFlow<List<String>> = _keep
     fun setKeep(l: List<String>) { _keep.value = l; prefs.edit().putString("keep", l.joinToString("|")).apply() }
 
+    private val _keepIcons = MutableStateFlow<List<Pair<String, Int>>>(emptyList())
+    /** Gelernte Item-Bilder (id, Felder untereinander), die beim Aufraeumen behalten werden */
+    val keepIcons: StateFlow<List<Pair<String, Int>>> = _keepIcons
+    private val iconCache = HashMap<String, Bitmap>()
+    private fun keepDir() = File(app.filesDir, "keep").also { it.mkdirs() }
+    private fun saveIcons() = prefs.edit().putString("keepicons", _keepIcons.value.joinToString("|") { "${it.first}:${it.second}" }).apply()
+    fun addKeepIcon(b: Bitmap) {
+        val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        File(keepDir(), "$id.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        _keepIcons.value = _keepIcons.value + (id to 1); saveIcons()
+    }
+    fun removeKeepIcon(id: String) {
+        File(keepDir(), "$id.png").delete(); iconCache.remove(id)
+        _keepIcons.value = _keepIcons.value.filter { it.first != id }; saveIcons()
+    }
+    fun setKeepRows(id: String, rows: Int) { _keepIcons.value = _keepIcons.value.map { if (it.first == id) id to rows else it }; saveIcons() }
+    fun keepIconBitmap(id: String): Bitmap? = iconCache[id] ?: android.graphics.BitmapFactory.decodeFile(File(keepDir(), "$id.png").path)?.also { iconCache[id] = it }
+
     fun setLiveMode(v: Int) { _liveMode.value = v; prefs.edit().putInt("livemode", v).apply() }
 
     private val _speak = MutableStateFlow(false)
@@ -91,6 +109,7 @@ object Store {
         _volumeStart.value = prefs.getBoolean("volstart", false)
         _uiScale.value = prefs.getFloat("uiscale", 1.3f).coerceIn(0.8f, 1.6f)
         _liveMode.value = prefs.getInt("livemode", 1)
+        prefs.getString("keepicons", null)?.let { k -> _keepIcons.value = k.split("|").mapNotNull { e -> e.split(":").let { p -> if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 1) else null } } }
         prefs.getString("keep", null)?.let { k -> _keep.value = k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
         runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
             .getOrNull()?.let { globals = HashMap(it) }

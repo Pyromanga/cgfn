@@ -18,6 +18,55 @@ import kotlin.math.abs
 
 object Vision {
     private var ready = false
+
+    /** Inventarplatz als Bild (Mitte fx/fy und Platzgroesse pw/ph in Bruchteilen) */
+    fun slotCrop(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Bitmap? {
+        val x0 = ((fx - pw * 0.42f) * f.width).toInt().coerceIn(0, f.width - 2)
+        val x1 = ((fx + pw * 0.42f) * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = ((fy - ph * 0.42f) * f.height).toInt().coerceIn(0, f.height - 2)
+        val y1 = ((fy + ph * 0.42f) * f.height).toInt().coerceIn(y0 + 1, f.height)
+        return runCatching { Bitmap.createBitmap(f, x0, y0, x1 - x0, y1 - y0) }.getOrNull()
+    }
+
+    /** Leerer Platz = dunkel und ohne Struktur; belegt = Helligkeit schwankt deutlich */
+    fun slotFilled(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Boolean {
+        val x0 = ((fx - pw * 0.3f) * f.width).toInt().coerceIn(0, f.width - 1)
+        val x1 = ((fx + pw * 0.3f) * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = ((fy - ph * 0.3f) * f.height).toInt().coerceIn(0, f.height - 1)
+        val y1 = ((fy + ph * 0.3f) * f.height).toInt().coerceIn(y0 + 1, f.height)
+        var n = 0; var sum = 0.0; var sq = 0.0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val p = f.getPixel(x, y)
+                val g = (0.299 * ((p shr 16) and 255) + 0.587 * ((p shr 8) and 255) + 0.114 * (p and 255))
+                sum += g; sq += g * g; n++
+                x += 2
+            }
+            y += 2
+        }
+        if (n == 0) return false
+        val m = sum / n
+        return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
+    }
+
+    /** Aehnlichkeit zweier Item-Symbole (-1..1); obere 75 % (ohne "+N"-Zahl unten rechts) */
+    fun iconScore(a: Bitmap, b: Bitmap): Double {
+        ensure()
+        fun prep(x: Bitmap): Mat {
+            val top = Bitmap.createBitmap(x, 0, 0, x.width, (x.height * 0.75f).toInt().coerceAtLeast(1))
+            val sm = Bitmap.createScaledBitmap(top, 32, 32, true)
+            val m = Mat(); Utils.bitmapToMat(sm, m)
+            val g = Mat(); Imgproc.cvtColor(m, g, Imgproc.COLOR_RGBA2GRAY)
+            return g
+        }
+        val ma = prep(a); val mb = prep(b)
+        val res = Mat()
+        Imgproc.matchTemplate(ma, mb, res, Imgproc.TM_CCOEFF_NORMED)
+        val v = res.get(0, 0)?.get(0) ?: return -1.0
+        return if (v.isNaN()) -1.0 else v
+    }
     /** Groesster gelb-gruen leuchtender Fleck (z.B. Metin-Aura) im Rechteck r. Gibt Mitte in Bildpixeln zurueck oder null. */
     fun glow(b: Bitmap, r: android.graphics.RectF, minArea: Float = 0.0012f): Pair<Float, Float>? =
         glowAll(b, r, minArea, true).firstOrNull()?.let { Pair(it.first, it.second) }

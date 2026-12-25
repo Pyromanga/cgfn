@@ -164,29 +164,6 @@ class Engine(
         }
     }
 
-    /** Leerer Platz = dunkel und ohne Struktur; belegt = Helligkeit schwankt deutlich */
-    private fun slotFilled(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Boolean {
-        val x0 = ((fx - pw * 0.3f) * f.width).toInt().coerceIn(0, f.width - 1)
-        val x1 = ((fx + pw * 0.3f) * f.width).toInt().coerceIn(x0 + 1, f.width)
-        val y0 = ((fy - ph * 0.3f) * f.height).toInt().coerceIn(0, f.height - 1)
-        val y1 = ((fy + ph * 0.3f) * f.height).toInt().coerceIn(y0 + 1, f.height)
-        var n = 0; var sum = 0.0; var sq = 0.0
-        var y = y0
-        while (y < y1) {
-            var x = x0
-            while (x < x1) {
-                val p = f.getPixel(x, y)
-                val g = (0.299 * ((p shr 16) and 255) + 0.587 * ((p shr 8) and 255) + 0.114 * (p and 255))
-                sum += g; sq += g * g; n++
-                x += 2
-            }
-            y += 2
-        }
-        if (n == 0) return false
-        val m = sum / n
-        return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
-    }
-
     private fun lev(a: String, b: String): Int {
         val d = Array(a.length + 1) { IntArray(b.length + 1) }
         for (i in 0..a.length) d[i][0] = i
@@ -226,7 +203,18 @@ class Engine(
             val cy = ty + (0.122f + r * 0.0838f) * H
             invalidate()
             val f = frame() ?: continue
-            if (!slotFilled(f, cx / W, cy / H, 0.0386f, 0.0838f)) continue
+            if (!Vision.slotFilled(f, cx / W, cy / H, 0.0386f, 0.0838f)) continue
+            // Gelernte Item-Bilder: passt das Symbol, bleibt das Item ohne Antippen
+            val crop = Vision.slotCrop(f, cx / W, cy / H, 0.0386f, 0.0838f)
+            val icon = if (crop == null) null else Store.keepIcons.value.firstOrNull { ic ->
+                Store.keepIconBitmap(ic.first)?.let { Vision.iconScore(crop, it) >= 0.80 } == true
+            }
+            if (icon != null) {
+                kept++
+                log("Inventar: behalten (Bild) Platz ${c + 1}/${r + 1}")
+                skipUntil[c] = r + icon.second - 1
+                continue
+            }
             tapAt(cx, cy); pause(550); invalidate()
             val lines = textLines(Region(0.25f, 0.10f, 0.50f, 0.78f))
             val fall = lines.firstOrNull { norm(it.first).contains("fallenlassen") }
