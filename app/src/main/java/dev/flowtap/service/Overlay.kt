@@ -101,6 +101,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
     }
 
     fun destroy() {
+        closeKeepDialog()
         Live.capHook = null
         hideDebug(); closeEditor()
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
@@ -177,7 +178,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(btn("🧱 Element") { addElement() }, btn("👁 Zeige") { toggleDebug() }, btn("✏ Editor") { openEditor() }))
             addView(row(btn("📎 App binden") { bindApp() }, btn("↩ Letzten weg") { modify { it.dropLast(1) } }, btn("🧹 Log") { RunLog.clear() }))
             addView(row(btn("📲 App-Start") { addLaunch() }, btn("📸 Analyse") { analyze() }, btn("🧭 Erkunden") { startExplore() }))
-            addView(row(btn("🎞 Szene erfassen") { sceneCapture() }))
+            addView(row(btn("🎞 Szene erfassen") { sceneCapture() }, btn("🎒 Behalten-Liste") { openKeepDialog() }))
             addView(row(btn("🔍 HUD erfassen") { startExplore(true) }, btn("📤 Letzten Lauf teilen") { if (!dev.flowtap.engine.RunRecorder.shareLatestZip(svc.applicationContext)) RunLog.add("Noch kein Lauf gespeichert") }))
             addView(logView)
         }
@@ -695,6 +696,69 @@ class Overlay(private val svc: FlowAccessibilityService) {
     /** Fuegt "App starten" fuer die gerade geoeffnete App ein (danach 4 s warten) */
     /** Screenshot + Bedienelemente + Texte -> Analyse in der Bibliothek */
     /** 5 s Vorlauf, dann 16 kleine Bilder in ca. 4 s (640 px, JPEG): zum Auswerten von Metin-Leuchten (Flackern, Farben) ohne Videodatei */
+    private var keepView: View? = null
+
+    private fun closeKeepDialog() {
+        keepView?.let { v -> runCatching { wm.removeView(v) } }
+        keepView = null
+    }
+
+    /** Behalten-Liste fuers Inventar-Aufraeumen: Namen antippen = entfernen, Feld = hinzufuegen, "Aus offenem Item" liest den Namen vom Popup */
+    private fun openKeepDialog() {
+        if (keepView != null) { closeKeepDialog(); return }
+        val items = LinearLayout(svc).apply { orientation = LinearLayout.VERTICAL }
+        val input = android.widget.EditText(svc).apply {
+            hint = "Item-Name"; setTextColor(Color.WHITE); setHintTextColor(0xFF9AA0A6.toInt()); textSize = sp(13f)
+            setSingleLine(true); background = round(0xFF3C4043.toInt(), dp(8)); setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        fun refresh() {
+            items.removeAllViews()
+            Store.keepItems.value.forEach { name ->
+                items.addView(row(
+                    TextView(svc).apply { text = name; textSize = sp(13f); setTextColor(Color.WHITE); setPadding(dp(6), dp(5), dp(6), dp(5)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
+                    btn("✕") { Store.setKeep(Store.keepItems.value - name); refresh() }
+                ))
+            }
+        }
+        fun add(n: String) {
+            val t = n.trim()
+            if (t.isNotEmpty() && Store.keepItems.value.none { it.equals(t, true) }) Store.setKeep(Store.keepItems.value + t)
+            refresh()
+        }
+        fun fromPopup() {
+            scope.launch {
+                keepView?.visibility = View.GONE; container.visibility = View.GONE
+                delay(450)
+                val b = svc.screenshot()
+                keepView?.visibility = View.VISIBLE; container.visibility = View.VISIBLE
+                if (b == null) { RunLog.add("Kein Screenshot moeglich"); return@launch }
+                val x0 = (b.width * 0.30f).toInt(); val y0 = (b.height * 0.10f).toInt()
+                val crop = Bitmap.createBitmap(b, x0, y0, (b.width * 0.40f).toInt(), (b.height * 0.30f).toInt())
+                val res = runCatching { Ocr.recognize(crop) }.getOrNull()
+                val line = res?.textBlocks?.flatMap { it.lines }?.filter { it.boundingBox != null }?.minByOrNull { it.boundingBox!!.top }
+                val name = line?.text?.replace(Regex("\\s*\\+\\s*\\d+\\s*$"), "")?.trim().orEmpty()
+                if (name.length < 3) RunLog.add("Kein Item-Popup erkannt - erst ein Item im Inventar antippen") else { add(name); RunLog.add("Behalten: $name") }
+            }
+        }
+        refresh()
+        val panel = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = round(0xF2202124.toInt(), dp(14))
+            addView(TextView(svc).apply { text = "🎒 Behalten (alles andere wird gedroppt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
+            addView(items)
+            addView(row(input, btn("＋") { add(input.text.toString()); input.setText("") }))
+            addView(row(btn("📷 Aus offenem Item") { fromPopup() }, btn("Fertig") { closeKeepDialog() }))
+        }
+        val p = WindowManager.LayoutParams(
+            minOf(dp(300), (svc.width * 0.8f).toInt()), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(30); softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+        runCatching { wm.addView(panel, p); keepView = panel }
+    }
+
     private fun sceneCapture() {
         if (Runner.running.value) { RunLog.add("Erst den laufenden Flow stoppen"); return }
         scope.launch {

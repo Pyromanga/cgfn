@@ -86,7 +86,7 @@ enum class StepCat(val label: String, val color: Color) {
 
 object StepMeta {
     fun cat(t: StepType): StepCat = when (t) {
-        StepType.TAP, StepType.TAP_IMAGE, StepType.SWIPE, StepType.LONG_PRESS, StepType.PINCH, StepType.TYPE_TEXT, StepType.TAP_NEW, StepType.COMBO -> StepCat.ACTION
+        StepType.TAP, StepType.TAP_IMAGE, StepType.SWIPE, StepType.LONG_PRESS, StepType.PINCH, StepType.TYPE_TEXT, StepType.TAP_NEW, StepType.COMBO, StepType.INV_CLEAN -> StepCat.ACTION
         StepType.WAIT, StepType.WAIT_COND -> StepCat.WAIT
         StepType.IF, StepType.LOOP, StepType.WHILE, StepType.BREAK, StepType.CALL, StepType.ENSURE, StepType.RETURN, StepType.STOP -> StepCat.LOGIC
         StepType.SET_VAR, StepType.ADD_VAR, StepType.OCR_TO_VAR, StepType.LOG, StepType.SNAP_TEXT -> StepCat.DATA
@@ -100,6 +100,6 @@ object StepMeta {
         StepType.RETURN -> "↩"; StepType.SET_VAR -> "="; StepType.ADD_VAR -> "+"; StepType.OCR_TO_VAR -> "123"
         StepType.BACK -> "◀"; StepType.HOME -> "⌂"; StepType.LAUNCH_APP -> "▶"; StepType.TYPE_TEXT -> "Aa"
         StepType.PINCH -> "⤢"; StepType.LOG -> "✎"; StepType.STOP -> "■"
-        StepType.COMBO -> "⚔"; StepType.SNAP_TEXT -> "📌"; StepType.TAP_NEW -> "🎁"
+        StepType.COMBO -> "⚔"; StepType.SNAP_TEXT -> "📌"; StepType.TAP_NEW -> "🎁"; StepType.INV_CLEAN -> "🎒"
     }
 }

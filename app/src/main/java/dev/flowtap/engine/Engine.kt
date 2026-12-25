@@ -164,6 +164,71 @@ class Engine(
         }
     }
 
+    /** Leerer Platz = dunkel und ohne Struktur; belegt = Helligkeit schwankt deutlich */
+    private fun slotFilled(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Boolean {
+        val x0 = ((fx - pw * 0.3f) * f.width).toInt().coerceIn(0, f.width - 1)
+        val x1 = ((fx + pw * 0.3f) * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = ((fy - ph * 0.3f) * f.height).toInt().coerceIn(0, f.height - 1)
+        val y1 = ((fy + ph * 0.3f) * f.height).toInt().coerceIn(y0 + 1, f.height)
+        var n = 0; var sum = 0.0; var sq = 0.0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val p = f.getPixel(x, y)
+                val g = (0.299 * ((p shr 16) and 255) + 0.587 * ((p shr 8) and 255) + 0.114 * (p and 255))
+                sum += g; sq += g * g; n++
+                x += 2
+            }
+            y += 2
+        }
+        if (n == 0) return false
+        val m = sum / n
+        return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
+    }
+
+    private suspend fun inventoryClean() {
+        val keep = Store.keepItems.value.map { norm(it) }.filter { it.isNotEmpty() }
+        invalidate()
+        val title = textLines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { norm(it.first).contains("inventar") }
+        if (title == null) { log("Inventar nicht offen - Aufraeumen uebersprungen"); return }
+        val tx = title.second.first; val ty = title.second.second
+        val W = w.toFloat(); val H = h.toFloat()
+        tapAt(tx - 0.002f * W, ty + 0.056f * H); pause(500)
+        var dropped = 0; var kept = 0
+        for (r in 0 until 8) for (c in 0 until 6) {
+            val cx = tx + (-0.1013f + c * 0.0386f) * W
+            val cy = ty + (0.122f + r * 0.0838f) * H
+            invalidate()
+            val f = frame() ?: continue
+            if (!slotFilled(f, cx / W, cy / H, 0.0386f, 0.0838f)) continue
+            tapAt(cx, cy); pause(550); invalidate()
+            val lines = textLines(Region(0.25f, 0.10f, 0.50f, 0.78f))
+            val fall = lines.firstOrNull { norm(it.first).contains("fallenlassen") }
+            if (fall == null) { log("Platz ${c + 1}/${r + 1}: kein Popup"); continue }
+            // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
+            val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
+            val hit = named.firstOrNull { l -> val t = norm(l.first); keep.any { t.contains(it) } }
+            if (hit != null) {
+                kept++
+                log("Inventar: behalten \"${hit.first.take(24)}\"")
+                tapAt(0.603f * W, hit.second.second); pause(450)
+            } else {
+                dropped++
+                log("Inventar: droppe \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
+                tapAt(fall.second.first, fall.second.second); pause(700); invalidate()
+                val ja = textLines(Region(0.25f, 0.45f, 0.50f, 0.40f)).firstOrNull { norm(it.first) == "ja" }
+                if (ja != null) tapAt(ja.second.first, ja.second.second) else tapAt(0.422f * W, 0.688f * H)
+                pause(800)
+            }
+        }
+        log("Inventar aufgeraeumt: $dropped gedroppt, $kept behalten")
+        invalidate()
+        textLines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { norm(it.first).contains("inventar") }?.let {
+            tapAt(it.second.first + 0.0986f * W, it.second.second); pause(600)
+        }
+    }
+
     private suspend fun pause(ms: Long) {
         var left = ms
         while (left > 0) {
@@ -533,6 +598,7 @@ class Engine(
                     if (n != null) { setVar(s.name, n); log("${s.name} = $n") } else log("Keine Zahl erkannt (\"${txt.take(20)}\")")
                 }
             }
+            StepType.INV_CLEAN -> { inventoryClean(); post(s) }
             StepType.SNAP_TEXT -> {
                 invalidate()
                 snap = textLines(s.cond.region).map { norm(it.first) }

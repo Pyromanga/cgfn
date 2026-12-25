@@ -41,6 +41,11 @@ object Store {
     private val _liveMode = MutableStateFlow(1)
     /** Live-Vorschau: 0 aus, 1 nur in den Pausen, 2 immer (blendet sich nur beim Screenshot kurz aus) */
     val liveMode: StateFlow<Int> = _liveMode
+    private val _keep = MutableStateFlow(listOf("Kupferohrringe", "Silberarmband", "Guisarme"))
+    /** Namen von Items, die beim Inventar-Aufraeumen behalten werden */
+    val keepItems: StateFlow<List<String>> = _keep
+    fun setKeep(l: List<String>) { _keep.value = l; prefs.edit().putString("keep", l.joinToString("|")).apply() }
+
     fun setLiveMode(v: Int) { _liveMode.value = v; prefs.edit().putInt("livemode", v).apply() }
 
     private val _speak = MutableStateFlow(false)
@@ -86,6 +91,7 @@ object Store {
         _volumeStart.value = prefs.getBoolean("volstart", false)
         _uiScale.value = prefs.getFloat("uiscale", 1.3f).coerceIn(0.8f, 1.6f)
         _liveMode.value = prefs.getInt("livemode", 1)
+        prefs.getString("keep", null)?.let { k -> _keep.value = k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
         runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
             .getOrNull()?.let { globals = HashMap(it) }
         reload()
