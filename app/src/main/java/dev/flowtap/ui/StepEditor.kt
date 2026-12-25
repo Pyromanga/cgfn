@@ -199,7 +199,7 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                     }
                     StepType.LOG -> TextF("Text ({variable} moeglich)", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
                     StepType.BACK, StepType.HOME -> PostDelay(s, upd)
-                    StepType.BREAK, StepType.STOP, StepType.RETURN -> Text("Keine Einstellungen.")
+                    StepType.BREAK, StepType.STOP, StepType.RETURN, StepType.INV_CLEAN -> Text("Keine Einstellungen.")
                 }
                 RepickSection(s) { onSave(s) }
                 TestSection(s) { onSave(s) }
