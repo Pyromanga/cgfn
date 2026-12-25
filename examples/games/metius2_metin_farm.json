@@ -512,6 +512,11 @@
               "note": "Kampf zustande gekommen?",
               "body": [
                 {
+                  "type": "SET_VAR",
+                  "name": "stall",
+                  "value": 0
+                },
+                {
                   "type": "WHILE",
                   "cond": {
                     "type": "VAR",
@@ -524,6 +529,25 @@
                   "note": "Kampf: Beute schon einsammeln, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
                   "body": [
                     {
+                      "type": "SET_VAR",
+                      "name": "hpa",
+                      "value": -1
+                    },
+                    {
+                      "type": "OCR_TO_VAR",
+                      "name": "hpa",
+                      "cond": {
+                        "type": "TEXT",
+                        "region": {
+                          "x": 0.46,
+                          "y": 0.065,
+                          "w": 0.1,
+                          "h": 0.065
+                        }
+                      },
+                      "note": "Lebens-% vorher"
+                    },
+                    {
                       "type": "COMBO",
                       "x": -1,
                       "y": 0,
@@ -533,6 +557,30 @@
                       "count": 16,
                       "ms": 100,
                       "note": "Aufheben-Knopf 16x in 2,4 s"
+                    },
+                    {
+                      "type": "SET_VAR",
+                      "name": "hpb",
+                      "value": -1
+                    },
+                    {
+                      "type": "OCR_TO_VAR",
+                      "name": "hpb",
+                      "cond": {
+                        "type": "TEXT",
+                        "region": {
+                          "x": 0.46,
+                          "y": 0.065,
+                          "w": 0.1,
+                          "h": 0.065
+                        }
+                      },
+                      "note": "Lebens-% nachher"
+                    },
+                    {
+                      "type": "CALL",
+                      "text": "@M2 Stillstand pruefen",
+                      "ms": 50
                     },
                     {
                       "type": "CALL",
@@ -1103,6 +1151,128 @@
           "type": "INV_CLEAN",
           "ms": 300,
           "note": "Tab II aufraeumen"
+        }
+      ]
+    },
+    {
+      "name": "M2 Stillstand pruefen",
+      "module": true,
+      "description": "Im Kampf: sinkt die Lebens-% des Metins nicht (hpa == hpb) und bewegt sich nichts, steht die Figur still -> erst Angriff druecken, danach den Metin neu doppelt anklicken.",
+      "steps": [
+        {
+          "type": "IF",
+          "cond": {
+            "type": "VAR",
+            "varName": "hpb",
+            "op": "==",
+            "value": 0,
+            "text": "hpa"
+          },
+          "ms": 50,
+          "note": "Leben unveraendert?",
+          "body": [
+            {
+              "type": "IF",
+              "cond": {
+                "type": "MOTION",
+                "threshold": 0.1,
+                "region": {
+                  "x": 0.2,
+                  "y": 0.2,
+                  "w": 0.6,
+                  "h": 0.5
+                }
+              },
+              "ms": 100,
+              "note": "Figur bewegt sich?",
+              "body": [
+                {
+                  "type": "SET_VAR",
+                  "name": "stall",
+                  "value": 0
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "ADD_VAR",
+                  "name": "stall",
+                  "value": 1
+                }
+              ]
+            }
+          ],
+          "elseBody": [
+            {
+              "type": "SET_VAR",
+              "name": "stall",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "type": "IF",
+          "cond": {
+            "type": "VAR",
+            "varName": "stall",
+            "op": "==",
+            "value": 3
+          },
+          "ms": 50,
+          "note": "3x unveraendert",
+          "body": [
+            {
+              "type": "LOG",
+              "text": "Figur steht still - Angriff druecken"
+            },
+            {
+              "type": "TAP",
+              "x": 0.916,
+              "y": 0.79,
+              "ms": 600,
+              "note": "Angriff"
+            }
+          ]
+        },
+        {
+          "type": "IF",
+          "cond": {
+            "type": "VAR",
+            "varName": "stall",
+            "op": "==",
+            "value": 5
+          },
+          "ms": 50,
+          "note": "5x unveraendert",
+          "body": [
+            {
+              "type": "LOG",
+              "text": "Immer noch Stillstand - Metin neu anklicken"
+            },
+            {
+              "type": "TAP_IMAGE",
+              "cond": {
+                "type": "GLOW",
+                "region": {
+                  "x": 0.08,
+                  "y": 0.2,
+                  "w": 0.84,
+                  "h": 0.55
+                },
+                "threshold": 0.0009,
+                "text": "Metin"
+              },
+              "timeoutMs": 1500,
+              "value": 0,
+              "count": 2,
+              "ms": 700,
+              "note": "Metin erneut doppelt antippen"
+            },
+            {
+              "type": "SET_VAR",
+              "name": "stall",
+              "value": 0
+            }
+          ]
         }
       ]
     }

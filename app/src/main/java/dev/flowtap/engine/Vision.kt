@@ -153,7 +153,7 @@ object Vision {
             if (a < 0.0012 || bb.width > 2.6 * bb.height || bb.height > 3.0 * bb.width) continue
             // Die Figur in der Bildmitte (Reittier, Schwert) flackert auch im Leerlauf
             val cxf = (bb.x + bb.width / 2f) / W; val cyf = (bb.y + bb.height / 2f) / H
-            if (cxf in 0.40f..0.56f && cyf in 0.34f..0.68f) continue
+            if (cxf in 0.37f..0.60f && cyf in 0.18f..0.80f) continue
             out.add(Triple((bb.x + bb.width / 2f) / sc, (bb.y + bb.height * 0.62f) / sc, a.toFloat()))
         }
         listOf(sum, sq, mean, mean2, ex2, varm, sd, keep, sdb, m, m8).forEach { it.release() }

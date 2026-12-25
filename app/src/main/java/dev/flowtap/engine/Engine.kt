@@ -379,13 +379,15 @@ class Engine(
             }
             CondType.VAR -> {
                 val a = getVar(c.varName)
+                // text = Name einer zweiten Variable: dann wird mit ihr statt mit "value" verglichen
+                val b = if (c.text.isNotBlank()) getVar(c.text) else c.value
                 val ok = when (c.op) {
-                    "==" -> a == c.value
-                    "!=" -> a != c.value
-                    "<" -> a < c.value
-                    ">" -> a > c.value
-                    "<=" -> a <= c.value
-                    ">=" -> a >= c.value
+                    "==" -> a == b
+                    "!=" -> a != b
+                    "<" -> a < b
+                    ">" -> a > b
+                    "<=" -> a <= b
+                    ">=" -> a >= b
                     else -> false
                 }
                 Hit(ok, info = "$a")
