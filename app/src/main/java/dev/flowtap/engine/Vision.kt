@@ -107,6 +107,56 @@ object Vision {
         if (!ready) ready = OpenCVLoader.initLocal()
     }
 
+    /** Flackernde Flaechen (zeitliche Streuung ueber mehrere Bilder): Metin-Auren, jede Farbe. Liefert Triple(x, y, Flaeche) in Bildpixeln, groesster zuerst. */
+    fun flicker(frames: List<Bitmap>, r: android.graphics.RectF): List<Triple<Float, Float, Float>> {
+        ensure()
+        if (frames.size < 3) return emptyList()
+        val W = 320
+        val sc = W / frames[0].width.toFloat()
+        val H = (frames[0].height * sc).toInt().coerceAtLeast(16)
+        val sum = Mat.zeros(H, W, org.opencv.core.CvType.CV_32F); val sq = Mat.zeros(H, W, org.opencv.core.CvType.CV_32F)
+        for (fr in frames) {
+            val sm = Bitmap.createScaledBitmap(fr, W, H, true)
+            val rgb = Mat(); Utils.bitmapToMat(sm, rgb)
+            val g = Mat(); Imgproc.cvtColor(rgb, g, Imgproc.COLOR_RGBA2GRAY)
+            val gf = Mat(); g.convertTo(gf, org.opencv.core.CvType.CV_32F)
+            Core.add(sum, gf, sum)
+            val g2 = Mat(); Core.multiply(gf, gf, g2); Core.add(sq, g2, sq)
+            listOf(rgb, g, gf, g2).forEach { it.release() }
+        }
+        val n = frames.size.toDouble()
+        val mean = Mat(); Core.multiply(sum, org.opencv.core.Scalar(1.0 / n), mean)
+        val mean2 = Mat(); Core.multiply(mean, mean, mean2)
+        val ex2 = Mat(); Core.multiply(sq, org.opencv.core.Scalar(1.0 / n), ex2)
+        val varm = Mat(); Core.subtract(ex2, mean2, varm)
+        Core.max(varm, org.opencv.core.Scalar(0.0), varm)
+        val sd = Mat(); Core.sqrt(varm, sd)
+        // Nur der Suchbereich; feste Bedienelemente und Ecken (Anzeigen, Minimap, Chat) ausblenden
+        val keep = Mat.zeros(H, W, org.opencv.core.CvType.CV_8U)
+        val rx0 = (r.left * sc).toInt().coerceIn(0, W - 1); val rx1 = (r.right * sc).toInt().coerceIn(rx0 + 1, W)
+        val ry0 = (r.top * sc).toInt().coerceIn(0, H - 1); val ry1 = (r.bottom * sc).toInt().coerceIn(ry0 + 1, H)
+        keep.submat(ry0, ry1, rx0, rx1).setTo(org.opencv.core.Scalar(255.0))
+        fun zero(x0: Float, y0: Float, x1: Float, y1: Float) { keep.submat((y0 * H).toInt(), (y1 * H).toInt().coerceAtMost(H), (x0 * W).toInt(), (x1 * W).toInt().coerceAtMost(W)).setTo(org.opencv.core.Scalar(0.0)) }
+        zero(0f, 0f, 0.20f, 0.32f); zero(0.70f, 0f, 1f, 0.42f); zero(0.55f, 0.5f, 1f, 1f); zero(0f, 0.55f, 0.20f, 0.90f); zero(0f, 0.88f, 1f, 1f); zero(0.35f, 0f, 0.65f, 0.14f)
+        val sdb = Mat(); Imgproc.GaussianBlur(sd, sdb, org.opencv.core.Size(0.0, 0.0), 1.5)
+        val m = Mat(); Imgproc.threshold(sdb, m, 9.0, 255.0, Imgproc.THRESH_BINARY)
+        val m8 = Mat(); m.convertTo(m8, org.opencv.core.CvType.CV_8U)
+        Core.bitwise_and(m8, keep, m8)
+        Imgproc.morphologyEx(m8, m8, Imgproc.MORPH_OPEN, Imgproc.getStructuringElement(Imgproc.MORPH_ELLIPSE, org.opencv.core.Size(3.0, 3.0)))
+        val cs = ArrayList<org.opencv.core.MatOfPoint>()
+        Imgproc.findContours(m8, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        val total = (W * H).toDouble()
+        val out = ArrayList<Triple<Float, Float, Float>>()
+        for (c in cs) {
+            val a = Imgproc.contourArea(c) / total
+            val bb = Imgproc.boundingRect(c)
+            if (a < 0.0008 || bb.width > 2.6 * bb.height || bb.height > 3.0 * bb.width) continue
+            out.add(Triple((bb.x + bb.width / 2f) / sc, (bb.y + bb.height * 0.62f) / sc, a.toFloat()))
+        }
+        listOf(sum, sq, mean, mean2, ex2, varm, sd, keep, sdb, m, m8).forEach { it.release() }
+        return out.sortedByDescending { it.third }.take(4)
+    }
+
     /** Sucht unter einem Namensschild (Mittelpunkt lx,ly in Bildpixeln) den Stein: staerkster kompakter Kontrast zur Umgebung, nahe der Schildmitte. */
     fun stoneBelow(b: Bitmap, lx: Float, ly: Float): Pair<Float, Float>? {
         ensure()

@@ -273,12 +273,19 @@ class Engine(
                     // Im Namensmodus zaehlt Gold nur bei sehr grossen Flecken (Metin direkt vor der Figur, Schild ausserhalb des Bildes)
                     Vision.glowAll(bm, rf, minA, c.text.isBlank()) + (if (c.text.isNotBlank()) Vision.glowAll(bm, rf, 0.02f, true) else emptyList())
                 }.getOrDefault(emptyList())
+                // Mehrere Bilder im Abstand von 150 ms: Metin-Auren flackern am selben Ort (Farbe egal), Glueckwuermchen sind duenne Punktspuren
+                val frames = arrayListOf(f)
+                repeat(3) { delay(150); invalidate(); frame()?.let { frames.add(it) } }
+                if (frames.size < 3) return Hit(false, info = "zu wenige Bilder")
+                val fl = runCatching { Vision.flicker(frames, rf) }.getOrDefault(emptyList())
+                val fhit = fl.firstOrNull { !blockedByUi(it.first, it.second, f.width, f.height) }
+                if (fhit != null) {
+                    RunRecorder.shot("Flackernde Aura (${(fhit.third * 1000).toInt()} Promille)", f, fhit.first, fhit.second)
+                    return Hit(true, fhit.first, fhit.second, "Flackernde Aura")
+                }
                 val l1 = glows(f)
                 if (l1.isEmpty()) return Hit(false, info = "nichts leuchtet")
-                // Metins stehen still. Schadenszahlen, Yang-Texte und Effekte wandern oder verschwinden: zweites Bild nach 350 ms muss denselben Fleck zeigen
-                delay(450)
-                invalidate()
-                val f2 = frame() ?: return Hit(false, info = "kein Screenshot")
+                val f2 = frames.last()
                 val l2 = glows(f2)
                 // Schadenszahlen steigen auf und verblassen, Metins stehen fest: Position auf 1,5 % der Bildbreite und aehnliche Groesse verlangen
                 val tol = f2.width * 0.015f
