@@ -156,7 +156,7 @@
     {
       "name": "M2 Metin suchen",
       "module": true,
-      "description": "Eine einzige Drehung (6 Schwenks a ca. 60 Grad), dabei Kamera erst leicht nach unten, dann wieder hoch. Nach jedem Schwenk wird gescannt.",
+      "description": "Eine Drehung (6 Schwenks a ca. 60 Grad = 360), Kamera dabei leicht nach unten, dann wieder hoch. Nach jedem Schwenk wird gescannt.",
       "steps": [
         {
           "type": "LOOP",
@@ -190,11 +190,11 @@
                 },
                 {
                   "type": "SWIPE",
-                  "x": 0.35,
-                  "y": 0.3,
-                  "x2": 0.65,
-                  "y2": 0.34,
-                  "holdMs": 250,
+                  "x": 0.2,
+                  "y": 0.46,
+                  "x2": 0.8,
+                  "y2": 0.5,
+                  "holdMs": 300,
                   "ms": 450,
                   "note": "Schwenk rechts, etwas nach unten"
                 }
@@ -227,11 +227,11 @@
                 },
                 {
                   "type": "SWIPE",
-                  "x": 0.35,
-                  "y": 0.3,
-                  "x2": 0.65,
-                  "y2": 0.26,
-                  "holdMs": 250,
+                  "x": 0.2,
+                  "y": 0.46,
+                  "x2": 0.8,
+                  "y2": 0.42,
+                  "holdMs": 300,
                   "ms": 450,
                   "note": "Schwenk rechts, etwas nach oben"
                 }
@@ -571,7 +571,8 @@
                           "h": 0.065
                         }
                       },
-                      "note": "Lebens-% vorher"
+                      "note": "Lebens-% vorher",
+                      "text": "pct"
                     },
                     {
                       "type": "COMBO",
@@ -601,7 +602,8 @@
                           "h": 0.065
                         }
                       },
-                      "note": "Lebens-% nachher"
+                      "note": "Lebens-% nachher",
+                      "text": "pct"
                     },
                     {
                       "type": "CALL",
@@ -648,7 +650,7 @@
           "type": "TAP_NEW",
           "cond": {
             "type": "TEXT",
-            "text": "lv,ly,lu,held,heid",
+            "text": "lv,ly,lu,held,heid,schlac,metin,hungrig,wolf,keiler,alpha,grauwolf",
             "region": {
               "x": 0.12,
               "y": 0.15,
@@ -752,6 +754,11 @@
                   "type": "CALL",
                   "text": "@M2 Metin Beute",
                   "ms": 300
+                },
+                {
+                  "type": "SET_VAR",
+                  "name": "dirty",
+                  "value": 1
                 }
               ]
             }
@@ -1348,6 +1355,11 @@
       },
       {
         "type": "SET_VAR",
+        "name": "dirty",
+        "value": 0
+      },
+      {
+        "type": "SET_VAR",
         "name": "mount",
         "value": 1,
         "note": "Start: Figur sitzt schon auf"
@@ -1557,9 +1569,27 @@
                 "text": "Kanal {kanal}"
               },
               {
-                "type": "CALL",
-                "text": "@M2 Inventar aufraeumen",
-                "ms": 300
+                "type": "IF",
+                "cond": {
+                  "type": "VAR",
+                  "varName": "dirty",
+                  "op": "==",
+                  "value": 1
+                },
+                "ms": 100,
+                "note": "Nur aufraeumen, wenn seit dem letzten Mal ein Metin getoetet wurde",
+                "body": [
+                  {
+                    "type": "CALL",
+                    "text": "@M2 Inventar aufraeumen",
+                    "ms": 300
+                  },
+                  {
+                    "type": "SET_VAR",
+                    "name": "dirty",
+                    "value": 0
+                  }
+                ]
               },
               {
                 "type": "CALL",

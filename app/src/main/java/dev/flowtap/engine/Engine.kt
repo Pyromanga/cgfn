@@ -187,6 +187,27 @@ class Engine(
         return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
     }
 
+    private fun lev(a: String, b: String): Int {
+        val d = Array(a.length + 1) { IntArray(b.length + 1) }
+        for (i in 0..a.length) d[i][0] = i
+        for (j in 0..b.length) d[0][j] = j
+        for (i in 1..a.length) for (j in 1..b.length)
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+        return d[a.length][b.length]
+    }
+
+    /** Text enthaelt den Namen - auch mit 1-2 OCR-Tippfehlern (z.B. "Kupferohringe") */
+    private fun fuzzyHas(t: String, key: String): Boolean {
+        if (t.contains(key)) return true
+        if (key.length < 6) return false
+        val tol = if (key.length >= 10) 2 else 1
+        for (len in key.length - tol..key.length + tol) {
+            if (len <= 0 || len > t.length) continue
+            for (i in 0..t.length - len) if (lev(t.substring(i, i + len), key) <= tol) return true
+        }
+        return false
+    }
+
     private suspend fun inventoryClean() {
         val keep = Store.keepItems.value.map { norm(it) }.filter { it.isNotEmpty() }
         invalidate()
@@ -212,7 +233,12 @@ class Engine(
             if (fall == null) { log("Platz ${c + 1}/${r + 1}: kein Popup"); continue }
             // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
-            val hit = named.firstOrNull { l -> val t = norm(l.first); keep.any { t.contains(it) } }
+            val hit = named.firstOrNull { l -> val t = norm(l.first); keep.any { fuzzyHas(t, it) } }
+            if (hit == null && named.none { norm(it.first).length >= 4 }) {
+                log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
+                tapAt(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); pause(450)
+                continue
+            }
             if (hit != null) {
                 kept++
                 log("Inventar: behalten \"${hit.first.take(24)}\"")
@@ -602,7 +628,10 @@ class Engine(
                 val f = frame()
                 if (f != null) {
                     val txt = runCatching { Ocr.read(Vision.crop(f, s.cond.region)) }.getOrDefault("")
-                    val n = txt.filter { it.isDigit() }.toIntOrNull()
+                    var digits = txt.filter { it.isDigit() }
+                    // Prozentanzeige: das %-Zeichen wird oft als Ziffer gelesen -> nur die ersten 2 Ziffern (oder 100)
+                    if (s.text == "pct" && digits.length > 2) digits = if (digits.startsWith("100")) "100" else digits.take(2)
+                    val n = digits.toIntOrNull()
                     if (n != null) { setVar(s.name, n); log("${s.name} = $n") } else log("Keine Zahl erkannt (\"${txt.take(20)}\")")
                 }
             }
@@ -620,7 +649,7 @@ class Engine(
                     val rest = snap.toMutableList()
                     val fresh = textLines(s.cond.region).firstOrNull { l ->
                         val t = norm(l.first)
-                        if (t in rest) { rest.remove(t); false } else t.length >= 3 && t.any { it.isLetter() } && ignore.none { t.contains(it) } && !(t.contains("yang") && t.any { it.isDigit() })
+                        if (t in rest) { rest.remove(t); false } else t.length >= 3 && t.any { it.isLetter() } && ignore.none { t.contains(it) } && !Regex("^[A-Za-z]{0,2}[.:]?\\s*\\d{1,2}\\s*[A-Za-z\u00C4\u00D6\u00DC\u00E4\u00F6\u00FC]").containsMatchIn(l.first.trim()) && !(t.contains("yang") && t.any { it.isDigit() })
                     }
                     if (fresh == null) { if (n == 0) log("Nichts Neues gefunden"); break }
                     snap = snap + norm(fresh.first)
