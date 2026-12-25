@@ -442,7 +442,10 @@ class Engine(
                         if (i > 0) delay(110)
                         // text = "x0.96": waagerechte Position fest vorgeben (z.B. X-Knopf in der Zeile eines Textes)
                         val tx = if (s.text.startsWith("x")) s.text.drop(1).toFloatOrNull()?.let { it * w } else null
-                        tapAt(tx ?: hit.x, hit.y + s.value / 1000f * h)
+                        // text = "o-0.10,0.12": Versatz zum Treffer in Bruchteilen von Breite/Hoehe (z.B. Inventarplatz relativ zum Titel)
+                        val off = if (s.text.startsWith("o")) s.text.drop(1).split(",").mapNotNull { it.trim().toFloatOrNull() } else emptyList()
+                        if (off.size == 2) tapAt(hit.x + off[0] * w, hit.y + off[1] * h)
+                        else tapAt(tx ?: hit.x, hit.y + s.value / 1000f * h)
                     }
                     log("Bild ${s.cond.template.take(4)} gefunden (${hit.info}) -> Tap")
                     post(s)
