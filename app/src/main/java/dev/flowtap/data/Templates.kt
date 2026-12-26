@@ -701,7 +701,7 @@ object Templates {
  "flow": {
   "name": "Metius2: Kampf-Runde (Angriff + Aufheben)",
   "targetPackage": "com.EyaGameStudio.Metius2Global",
-  "maxRuntimeSec": 900,
+  "maxRuntimeSec": 0,
   "description": "Aufsteigen, dann endlos: Umschauen bis 'Infanterist' im Feld sichtbar, Feld-Texte merken, Ziel antippen, kaempfen bis die Ziel-Leiste oben verschwindet, neue Beute (Yang, Items) antippen und aufheben. Monstername im Editor anpassen.",
   "steps": [
    {
