@@ -227,6 +227,10 @@ object Store {
         saveTemplate(b)
     }.getOrNull()
 
+    private val assetCache = HashMap<String, Bitmap?>()
+    /** Mitgeliefertes Bild (assets/templates/NAME.png) unveraendert laden */
+    fun asset(name: String): Bitmap? = assetCache.getOrPut(name) { runCatching { app.assets.open("templates/$name.png").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+
     fun saveTemplate(bmp: Bitmap): String {
         val id = newId()
         File(tplDir, "$id.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }

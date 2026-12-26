@@ -19,6 +19,56 @@ import kotlin.math.abs
 object Vision {
     private var ready = false
 
+    /**
+     * Metin-Namensschild per Bild finden: "Metin der ..." steht immer in derselben roten Schrift und Groesse (unabhaengig von der Aura-Farbe).
+     * Gearbeitet wird auf der "Rotheit" (R - max(G,B)), die Vorlage ist die linke Haelfte des Schildes bei 2576 px Breite.
+     * Gibt (Mitte x, Mitte y, Wert 0..1) in Bildpixeln zurueck, bester zuerst.
+     */
+    fun metinLabels(b: Bitmap, tpl: Bitmap, minScore: Float = 0.82f): List<Triple<Float, Float, Float>> {
+        ensure()
+        val W = 1288
+        val sc = W / b.width.toFloat()
+        val sm = Bitmap.createScaledBitmap(b, W, (b.height * sc).toInt(), true)
+        fun redness(bm: Bitmap): Mat {
+            val rgba = Mat(); Utils.bitmapToMat(bm, rgba)
+            val ch = ArrayList<Mat>(); Core.split(rgba, ch)
+            val r = Mat(); val g = Mat(); val bl = Mat()
+            ch[0].convertTo(r, org.opencv.core.CvType.CV_32F); ch[1].convertTo(g, org.opencv.core.CvType.CV_32F); ch[2].convertTo(bl, org.opencv.core.CvType.CV_32F)
+            val gb = Mat(); Core.max(g, bl, gb)
+            val red = Mat(); Core.subtract(r, gb, red)
+            Core.add(red, org.opencv.core.Scalar(-20.0), red)
+            Core.max(red, org.opencv.core.Scalar(0.0), red)
+            listOf(rgba, r, g, bl, gb).forEach { it.release() }; ch.forEach { it.release() }
+            return red
+        }
+        val red = redness(sm)
+        val th = redness(tpl)
+        val t = Mat(); Imgproc.resize(th, t, Size(56.0, 12.0), 0.0, 0.0, Imgproc.INTER_AREA)
+        val H = red.rows()
+        red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
+        red.submat((0.88f * H).toInt(), H, 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
+        val res = Mat()
+        Imgproc.matchTemplate(red, t, res, Imgproc.TM_CCOEFF_NORMED)
+        val tw = t.cols(); val tH = t.rows()
+        val out = ArrayList<Triple<Float, Float, Float>>()
+        repeat(6) {
+            val mm = Core.minMaxLoc(res)
+            if (mm.maxVal < minScore) return@repeat
+            val px = mm.maxLoc.x.toInt(); val py = mm.maxLoc.y.toInt()
+            // Schildbreite: nach rechts, solange noch rote Schrift kommt (Luecken bis 7 px)
+            val band = red.submat(py, (py + tH).coerceAtMost(H), 0, red.cols())
+            val colMax = Mat(); Core.reduce(band, colMax, 0, Core.REDUCE_MAX)
+            val arr = FloatArray(colMax.cols()); colMax.get(0, 0, arr)
+            var end = px + tw; var gap = 0; var x = px + tw
+            while (x < arr.size && gap <= 7) { if (arr[x] > 40f) { end = x; gap = 0 } else gap++; x++ }
+            out.add(Triple((px + end) / 2f / sc, (py + tH / 2f) / sc, mm.maxVal.toFloat()))
+            Imgproc.rectangle(res, org.opencv.core.Point(px - tw.toDouble(), py - tH.toDouble()), org.opencv.core.Point(px + 2.0 * tw, py + 2.0 * tH), org.opencv.core.Scalar(-1.0), -1)
+            colMax.release()
+        }
+        listOf(red, th, t, res).forEach { it.release() }
+        return out
+    }
+
     /** Inventarplatz als Bild (Mitte fx/fy und Platzgroesse pw/ph in Bruchteilen) */
     fun slotCrop(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Bitmap? {
         val x0 = ((fx - pw * 0.42f) * f.width).toInt().coerceIn(0, f.width - 2)

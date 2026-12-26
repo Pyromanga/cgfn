@@ -353,6 +353,22 @@ class Engine(
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val rc = Vision.rect(f, c.region.x, c.region.y, c.region.w, c.region.h)
                 val rf = android.graphics.RectF(rc.left.toFloat(), rc.top.toFloat(), rc.right.toFloat(), rc.bottom.toFloat())
+                // Metin per Namensschild-BILD ("Metin der ..." immer gleiche rote Schrift): keine Texterkennung, keine Farb-/Flackerraten
+                val lblTpl = if (norm(c.text) == "metin") Store.asset("metin_label") else null
+                if (lblTpl != null) {
+                    val labs = runCatching { Vision.metinLabels(f, lblTpl) }.getOrDefault(emptyList())
+                        .sortedBy { kotlin.math.abs(it.first - f.width / 2f) }
+                    if (labs.isEmpty()) return Hit(false, info = "kein Metin-Schild")
+                    for (lb in labs) {
+                        val st = runCatching { Vision.stoneBelow(f, lb.first, lb.second) }.getOrNull()
+                        val px = st?.first ?: lb.first
+                        val py = st?.second ?: (lb.second + 0.10f * f.height)
+                        if (blockedByUi(px, py, f.width, f.height)) { log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen"); continue }
+                        RunRecorder.shot("Metin-Schild ${"%.2f".format(lb.third)}" + (if (st == null) " (kein Stein gefunden, Schaetzung)" else " -> Stein"), f, px, py)
+                        return Hit(true, px, py, "Metin-Schild + Stein")
+                    }
+                    return Hit(false, info = "Metin verdeckt")
+                }
                 // Eigene Figur samt Schwert-Leuchten: aus dem eigenen Namensschild ("Lv: 18 Held To") abgeleitet, sonst Standardbox
                 val allLines = textLines(Region(0f, 0.08f, 1f, 0.66f))
                 val own = allLines.firstOrNull { val t = norm(it.first); t.contains("held") || t.contains("heid") }
