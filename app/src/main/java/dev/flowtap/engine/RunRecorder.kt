@@ -28,7 +28,7 @@ object RunRecorder {
     fun init(ctx: Context) { dir = File(ctx.filesDir, "runs").also { it.mkdirs() } }
 
     @Synchronized fun begin(s: Script) {
-        lines.clear(); fails = 0; shots = 0
+        lines.clear(); fails = 0; shots = 0; views = 0; lastView = 0L
         script = s; t0 = System.currentTimeMillis()
         curId = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(t0))
         File(dir, curId).mkdirs()
@@ -42,6 +42,26 @@ object RunRecorder {
     }
 
     private var shots = 0
+    private var views = 0
+    private var lastView = 0L
+
+    /**
+     * Ansicht ohne Treffer (z.B. beim Umschauen nach dem Kanalwechsel): zeigt, was der Bot gesehen hat. Hoechstens alle 0,7 s,
+     * es bleiben die letzten 8 Bilder (ansicht_0..7.jpg, die Reihenfolge steht im Protokoll).
+     */
+    @Synchronized fun view(frame: Bitmap?) {
+        val t = System.currentTimeMillis()
+        if (curId.isEmpty() || frame == null || t - lastView < 700) return
+        lastView = t
+        val k = views % 8
+        views++
+        line("ANSICHT $views ohne Metin  [Bild ansicht_$k.jpg]")
+        runCatching {
+            val sc = 480f / frame.width
+            val small = Bitmap.createScaledBitmap(frame, 480, (frame.height * sc).toInt(), true)
+            File(File(dir, curId), "ansicht_$k.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 50, it) }
+        }
+    }
     /** Kleines Trefferbild (480 px, JPEG 55 %, ca. 25 KB) mit Markierung merken, max. 14 pro Lauf */
     @Synchronized fun shot(text: String, frame: Bitmap?, x: Float, y: Float) {
         if (curId.isEmpty() || frame == null || shots >= 14) return

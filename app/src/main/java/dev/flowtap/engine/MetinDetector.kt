@@ -37,7 +37,7 @@ object MetinDetector {
      * Gearbeitet wird auf der "Rotheit" (R - max(G,B)), die Vorlage ist die linke Haelfte des Schildes bei 2576 px Breite.
      * Gibt (Mitte x, Mitte y, Wert 0..1) in Bildpixeln zurueck, bester zuerst.
      */
-    private fun metinLabels(b: Bitmap, tpl: Bitmap, minScore: Float = 0.82f): List<Triple<Float, Float, Float>> {
+    private fun metinLabels(b: Bitmap, tpl: Bitmap, minScore: Float = 0.80f): List<Triple<Float, Float, Float>> {
         Vision.ensure()
         val W = 1288
         val sc = W / b.width.toFloat()
@@ -62,37 +62,45 @@ object MetinDetector {
             ch[0].convertTo(m, org.opencv.core.CvType.CV_32F)
             rgba.release(); ch.forEach { it.release() }
         }
-        val t = Mat(); Imgproc.resize(th, t, Size(56.0, 12.0), 0.0, 0.0, Imgproc.INTER_AREA)
         val H = red.rows()
         red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
         red.submat((0.88f * H).toInt(), H, 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
-        val res = Mat()
-        Imgproc.matchTemplate(red, t, res, Imgproc.TM_CCOEFF_NORMED)
-        val tw = t.cols(); val tH = t.rows()
-        // Fenster ohne genug rote Schrift (z.B. die leer gesetzten Randzonen) liefern bei der normierten Korrelation Scheinwerte um 1,0: aussortieren
-        val ones = Mat(tH, tw, org.opencv.core.CvType.CV_32F, org.opencv.core.Scalar(1.0))
-        val energy = Mat(); Imgproc.matchTemplate(red, ones, energy, Imgproc.TM_CCORR)
-        val tm = Core.mean(t).`val`[0]
-        val weak = Mat(); Core.compare(energy, org.opencv.core.Scalar(0.35 * tm * tw * tH), weak, Core.CMP_LT)
-        res.setTo(org.opencv.core.Scalar(-1.0), weak)
-        listOf(ones, energy, weak).forEach { it.release() }
         val out = ArrayList<Triple<Float, Float, Float>>()
-        repeat(6) {
-            val mm = Core.minMaxLoc(res)
-            if (mm.maxVal < minScore) return@repeat
-            val px = mm.maxLoc.x.toInt(); val py = mm.maxLoc.y.toInt()
-            // Schildbreite: nach rechts, solange noch rote Schrift kommt (Luecken bis 7 px)
-            val band = red.submat(py, (py + tH).coerceAtMost(H), 0, red.cols())
-            val colMax = Mat(); Core.reduce(band, colMax, 0, Core.REDUCE_MAX)
-            val arr = FloatArray(colMax.cols()); colMax.get(0, 0, arr)
-            var end = px + tw; var gap = 0; var x = px + tw
-            while (x < arr.size && gap <= 7) { if (arr[x] > 40f) { end = x; gap = 0 } else gap++; x++ }
-            out.add(Triple((px + end) / 2f / sc, (py + tH / 2f) / sc, mm.maxVal.toFloat()))
-            Imgproc.rectangle(res, org.opencv.core.Point(px - tw.toDouble(), py - tH.toDouble()), org.opencv.core.Point(px + 2.0 * tw, py + 2.0 * tH), org.opencv.core.Scalar(-1.0), -1)
-            colMax.release()
+        // Drei Groessen (+-8 %), falls das Bild des Geraets etwas anders skaliert ist als die Beispielbilder
+        for (sz in listOf(1.0, 0.92, 1.08)) {
+            val t = Mat(); Imgproc.resize(th, t, Size(56.0 * sz, 12.0 * sz), 0.0, 0.0, Imgproc.INTER_AREA)
+            val res = Mat()
+            Imgproc.matchTemplate(red, t, res, Imgproc.TM_CCOEFF_NORMED)
+            val tw = t.cols(); val tH = t.rows()
+            // Fenster ohne genug rote Schrift liefern bei der normierten Korrelation Scheinwerte um 1,0: aussortieren
+            val ones = Mat(tH, tw, org.opencv.core.CvType.CV_32F, org.opencv.core.Scalar(1.0))
+            val energy = Mat(); Imgproc.matchTemplate(red, ones, energy, Imgproc.TM_CCORR)
+            val tm = Core.mean(t).`val`[0]
+            val weak = Mat(); Core.compare(energy, org.opencv.core.Scalar(0.35 * tm * tw * tH), weak, Core.CMP_LT)
+            res.setTo(org.opencv.core.Scalar(-1.0), weak)
+            listOf(ones, energy, weak).forEach { it.release() }
+            repeat(4) {
+                val mm = Core.minMaxLoc(res)
+                if (mm.maxVal < minScore) return@repeat
+                val px = mm.maxLoc.x.toInt(); val py = mm.maxLoc.y.toInt()
+                // Schildbreite: nach rechts, solange noch rote Schrift kommt (Luecken bis 7 px)
+                val band = red.submat(py, (py + tH).coerceAtMost(H), 0, red.cols())
+                val colMax = Mat(); Core.reduce(band, colMax, 0, Core.REDUCE_MAX)
+                val arr = FloatArray(colMax.cols()); colMax.get(0, 0, arr)
+                var end = px + tw; var gap = 0; var x = px + tw
+                while (x < arr.size && gap <= 7) { if (arr[x] > 40f) { end = x; gap = 0 } else gap++; x++ }
+                val cx = (px + end) / 2f / sc; val cy = (py + tH / 2f) / sc
+                // gleiches Schild schon mit anderer Groesse gefunden? Dann nur den besseren Wert behalten
+                val dup = out.indexOfFirst { kotlin.math.abs(it.first - cx) < 60f / sc && kotlin.math.abs(it.second - cy) < 20f / sc }
+                if (dup < 0) out.add(Triple(cx, cy, mm.maxVal.toFloat()))
+                else if (out[dup].third < mm.maxVal) out[dup] = Triple(out[dup].first, out[dup].second, mm.maxVal.toFloat())
+                Imgproc.rectangle(res, org.opencv.core.Point(px - tw.toDouble(), py - tH.toDouble()), org.opencv.core.Point(px + 2.0 * tw, py + 2.0 * tH), org.opencv.core.Scalar(-1.0), -1)
+                colMax.release()
+            }
+            t.release(); res.release()
         }
-        listOf(red, th, t, res).forEach { it.release() }
-        return out
+        red.release(); th.release()
+        return out.sortedByDescending { it.third }
     }
 
     /** Sucht unter einem Namensschild (Mittelpunkt lx,ly in Bildpixeln) den Stein: staerkster kompakter Kontrast zur Umgebung, nahe der Schildmitte. */

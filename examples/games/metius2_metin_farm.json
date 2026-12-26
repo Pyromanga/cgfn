@@ -156,7 +156,7 @@
     {
       "name": "M2 Metin suchen",
       "module": true,
-      "description": "Eine Drehung (6 Schwenks a ca. 60 Grad = 360), Kamera dabei leicht nach unten, dann wieder hoch. Nach jedem Schwenk wird gescannt.",
+      "description": "Eine Drehung: 7 Schwenks a ca. 50 Grad (langsam, damit das Spiel die Bewegung voll uebernimmt), Kamera dabei erst leicht nach unten, dann wieder hoch. Nach jedem Schwenk wird nach dem roten Metin-Namensschild gesucht.",
       "steps": [
         {
           "type": "LOOP",
@@ -165,7 +165,7 @@
           "body": [
             {
               "type": "LOOP",
-              "count": 3,
+              "count": 4,
               "body": [
                 {
                   "type": "IF",
@@ -190,12 +190,12 @@
                 },
                 {
                   "type": "SWIPE",
-                  "x": 0.2,
-                  "y": 0.46,
-                  "x2": 0.8,
-                  "y2": 0.5,
-                  "holdMs": 300,
-                  "ms": 450,
+                  "x": 0.25,
+                  "y": 0.3,
+                  "x2": 0.75,
+                  "y2": 0.33,
+                  "holdMs": 520,
+                  "ms": 250,
                   "note": "Schwenk rechts, etwas nach unten"
                 }
               ]
@@ -227,12 +227,12 @@
                 },
                 {
                   "type": "SWIPE",
-                  "x": 0.2,
-                  "y": 0.46,
-                  "x2": 0.8,
-                  "y2": 0.42,
-                  "holdMs": 300,
-                  "ms": 450,
+                  "x": 0.25,
+                  "y": 0.3,
+                  "x2": 0.75,
+                  "y2": 0.27,
+                  "holdMs": 520,
+                  "ms": 250,
                   "note": "Schwenk rechts, etwas nach oben"
                 }
               ]

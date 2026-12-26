@@ -270,7 +270,7 @@ class Engine(
                     MetinDetector.find(f, tpl, { x, y -> blockedByUi(x, y, f.width, f.height) },
                         { log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
                 }.getOrDefault(emptyList())
-                val t = ts.firstOrNull() ?: return Hit(false, info = "kein Metin sichtbar")
+                val t = ts.firstOrNull() ?: run { RunRecorder.view(f); return Hit(false, info = "kein Metin sichtbar") }
                 RunRecorder.shot("Metin-Schild ${"%.2f".format(t.score)}" + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
                 Hit(true, t.x, t.y, "Metin-Schild + Stein")
             }
