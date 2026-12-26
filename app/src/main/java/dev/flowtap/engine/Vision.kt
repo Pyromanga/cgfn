@@ -50,6 +50,13 @@ object Vision {
         val res = Mat()
         Imgproc.matchTemplate(red, t, res, Imgproc.TM_CCOEFF_NORMED)
         val tw = t.cols(); val tH = t.rows()
+        // Fenster ohne genug rote Schrift (z.B. die leer gesetzten Randzonen) liefern bei der normierten Korrelation Scheinwerte um 1,0: aussortieren
+        val ones = Mat(tH, tw, org.opencv.core.CvType.CV_32F, org.opencv.core.Scalar(1.0))
+        val energy = Mat(); Imgproc.matchTemplate(red, ones, energy, Imgproc.TM_CCORR)
+        val tm = Core.mean(t).`val`[0]
+        val weak = Mat(); Core.compare(energy, org.opencv.core.Scalar(0.35 * tm * tw * tH), weak, Core.CMP_LT)
+        res.setTo(org.opencv.core.Scalar(-1.0), weak)
+        listOf(ones, energy, weak).forEach { it.release() }
         val out = ArrayList<Triple<Float, Float, Float>>()
         repeat(6) {
             val mm = Core.minMaxLoc(res)
