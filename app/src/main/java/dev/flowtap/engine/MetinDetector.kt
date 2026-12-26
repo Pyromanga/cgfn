@@ -55,7 +55,13 @@ object MetinDetector {
             return red
         }
         val red = redness(sm)
-        val th = redness(tpl)
+        // Die Vorlage ist schon ein Rotheits-Bild (Grauwerte): Kanal direkt lesen, nicht nochmal "Rotheit" bilden (waere ueberall 0)
+        val th = Mat().also { m ->
+            val rgba = Mat(); Utils.bitmapToMat(tpl, rgba)
+            val ch = ArrayList<Mat>(); Core.split(rgba, ch)
+            ch[0].convertTo(m, org.opencv.core.CvType.CV_32F)
+            rgba.release(); ch.forEach { it.release() }
+        }
         val t = Mat(); Imgproc.resize(th, t, Size(56.0, 12.0), 0.0, 0.0, Imgproc.INTER_AREA)
         val H = red.rows()
         red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
