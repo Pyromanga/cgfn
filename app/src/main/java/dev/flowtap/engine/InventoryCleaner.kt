@@ -84,14 +84,34 @@ class InventoryCleaner(private val g: InventoryHost) {
     }
 
     suspend fun run() {
-        val keep = Store.keepItems.value.map { Txt.norm(it) }.filter { it.isNotEmpty() }
         g.invalidate()
         val title = g.lines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
         if (title == null) { g.log("Inventar nicht offen - Aufraeumen uebersprungen"); return }
-        var tx = title.second.first; var ty = title.second.second
+        // Tab II aufraeumen; ist dort der letzte Platz belegt (Inventar laeuft ueber), wandert der Rest nach Tab III, dann IV
+        var tab = 2
+        while (tab <= 4) {
+            val full = cleanTab(tab, title.second.first, title.second.second)
+            if (full == null || !full) break
+            g.log("Inventar: letzter Platz in Tab ${"I".repeat(tab).replace("IIII", "IV")} belegt - weiter mit naechstem Tab")
+            tab++
+        }
+        g.invalidate()
+        g.lines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { Txt.norm(it.first).contains("inventar") }?.let {
+            g.tap(it.second.first + 0.0986f * W(), it.second.second); g.pause(600)
+        }
+    }
+
+    private fun W() = g.width.toFloat()
+
+    /** Raeumt einen Tab auf; Rueckgabe: war der letzte Platz (6/8) vorher belegt? null = abgebrochen */
+    private suspend fun cleanTab(tab: Int, titleX: Float, titleY: Float): Boolean? {
+        val keep = Store.keepItems.value.map { Txt.norm(it) }.filter { it.isNotEmpty() }
+        var tx = titleX; var ty = titleY
         val W = g.width.toFloat(); val H = g.height.toFloat()
-        g.tap(tx - 0.002f * W, ty + 0.056f * H); g.pause(500)
-        g.invalidate(); g.fail("Inventar-Diagnose (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)")
+        // Reiter I..IV liegen nebeneinander (Abstand ~0,0415 W), Reiter II direkt unter dem Titel
+        g.tap(tx + (-0.002f + (tab - 2) * 0.0415f) * W, ty + 0.056f * H); g.pause(500)
+        g.invalidate(); g.fail("Inventar-Diagnose Tab $tab (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)")
+        val lastFull = g.frame()?.let { InventoryVision.slotFilled(it, (tx + (-0.1013f + 5 * 0.0386f) * W) / W, (ty + (0.122f + 7 * 0.0838f) * H) / H, 0.0386f, 0.0838f) } ?: false
         var dropped = 0; var kept = 0
         // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
         val skipUntil = IntArray(6) { -1 }
@@ -102,7 +122,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                 // Fenster noch da und nicht verrutscht? Sonst abbrechen, statt ins Spiel zu tippen
                 g.invalidate()
                 val t2 = g.lines(Region(0.45f, 0.02f, 0.55f, 0.40f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
-                if (t2 == null) { g.log("Inventar-Fenster weg - Aufraeumen abgebrochen"); break@loop }
+                if (t2 == null) { g.log("Inventar-Fenster weg - Aufraeumen abgebrochen"); return null }
                 tx = t2.second.first; ty = t2.second.second
             }
             val cx = tx + (-0.1013f + c * 0.0386f) * W
@@ -126,7 +146,7 @@ class InventoryCleaner(private val g: InventoryHost) {
             val fall = lines.firstOrNull { Txt.norm(it.first).contains("fallenlassen") }
             if (fall == null) {
                 g.log("Platz ${c + 1}/${r + 1}: kein Popup")
-                if (++noPopup == 3) { g.fail("Inventar: dreimal kein Popup"); g.log("Inventar: kein Popup - Aufraeumen abgebrochen"); break@loop }
+                if (++noPopup == 3) { g.fail("Inventar: dreimal kein Popup"); g.log("Inventar: kein Popup - Aufraeumen abgebrochen"); return null }
                 continue
             }
             noPopup = 0
@@ -162,11 +182,8 @@ class InventoryCleaner(private val g: InventoryHost) {
                 g.pause(800)
             }
         }
-        g.log("Inventar aufgeraeumt: $dropped gedroppt, $kept behalten")
-        g.invalidate()
-        g.lines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { Txt.norm(it.first).contains("inventar") }?.let {
-            g.tap(it.second.first + 0.0986f * W, it.second.second); g.pause(600)
-        }
+        g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")
+        return lastFull
     }
 
 }

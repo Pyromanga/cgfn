@@ -77,6 +77,7 @@ class Engine(
     // ---------- Grundbausteine ----------
 
     private var snap: List<String> = emptyList()
+    private var lastBlockedY = -1f
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
     private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
         val x = px / w; val y = py / h
@@ -266,10 +267,17 @@ class Engine(
                 // Metin per Namensschild-Bild + Stein darunter (siehe MetinDetector)
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val tpl = Store.asset("metin_label") ?: return Hit(false, info = "Vorlage metin_label fehlt")
+                // Liegt ein Metin nur unter Chat/Knoepfen, merken wir uns das in den Variablen blk (1/0), blky (Hoehe in %) und blkworse (1 = tiefer als beim letzten Mal)
+                var blockedY = -1f
                 val ts = runCatching {
                     MetinDetector.find(f, tpl, { x, y -> blockedByUi(x, y, f.width, f.height) },
-                        { log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
+                        { _, y -> if (blockedY < 0f) blockedY = y / f.height; log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
                 }.getOrDefault(emptyList())
+                if (ts.isEmpty() && blockedY >= 0f) {
+                    setVar("blk", 1); setVar("blky", (blockedY * 100).toInt())
+                    setVar("blkworse", if (lastBlockedY >= 0f && blockedY > lastBlockedY + 0.005f) 1 else 0)
+                    lastBlockedY = blockedY
+                } else { setVar("blk", 0); setVar("blkworse", 0); lastBlockedY = -1f }
                 val t = ts.firstOrNull() ?: run { RunRecorder.view(f); return Hit(false, info = "kein Metin sichtbar") }
                 RunRecorder.shot("Metin-Schild ${"%.2f".format(t.score)}" + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
                 Hit(true, t.x, t.y, "Metin-Schild + Stein")

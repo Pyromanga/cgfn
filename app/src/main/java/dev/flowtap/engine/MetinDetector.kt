@@ -24,12 +24,12 @@ object MetinDetector {
      * Alle sichtbaren Metins, der Bildmitte am naechsten zuerst. [blocked] sagt, ob ein Punkt unter einem Bedienelement liegt (nicht antippbar);
      * solche Metins werden uebersprungen und ueber [onBlocked] gemeldet.
      */
-    fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: () -> Unit = {}): List<Target> =
+    fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
         metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->
             val st = runCatching { stoneBelow(f, lb.first, lb.second) }.getOrNull()
             val px = st?.first ?: lb.first
             val py = st?.second ?: (lb.second + 0.10f * f.height)
-            if (blocked(px, py)) { onBlocked(); null } else Target(px, py, lb.third, st != null)
+            if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null)
         }
 
     /**
