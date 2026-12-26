@@ -24,6 +24,7 @@ import dev.flowtap.data.Store
 import dev.flowtap.engine.Live
 import dev.flowtap.engine.Ocr
 import dev.flowtap.engine.RunLog
+import dev.flowtap.engine.InventoryVision
 import dev.flowtap.engine.Vision
 import dev.flowtap.model.*
 import kotlinx.coroutines.CoroutineScope
