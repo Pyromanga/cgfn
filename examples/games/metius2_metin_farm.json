@@ -372,7 +372,7 @@
     {
       "name": "M2 Metin toeten",
       "module": true,
-      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu.",
+      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter).",
       "steps": [
         {
           "type": "SET_VAR",
@@ -655,77 +655,135 @@
                   "value": 0
                 },
                 {
-                  "type": "WHILE",
-                  "cond": {
-                    "type": "VAR",
-                    "varName": "ziel",
-                    "op": "==",
-                    "value": 1
-                  },
-                  "value": 90,
-                  "ms": 100,
-                  "note": "Kampf: Beute schon einsammeln, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
+                  "type": "LOOP",
+                  "count": 8,
+                  "note": "Kampf, Ende erst nach doppelter Bestaetigung",
                   "body": [
                     {
-                      "type": "SET_VAR",
-                      "name": "hpa",
-                      "value": -1
-                    },
-                    {
-                      "type": "OCR_TO_VAR",
-                      "name": "hpa",
+                      "type": "WHILE",
                       "cond": {
-                        "type": "TEXT",
-                        "region": {
-                          "x": 0.46,
-                          "y": 0.065,
-                          "w": 0.1,
-                          "h": 0.065
-                        }
+                        "type": "VAR",
+                        "varName": "ziel",
+                        "op": "==",
+                        "value": 1
                       },
-                      "note": "Lebens-% vorher",
-                      "text": "pct"
-                    },
-                    {
-                      "type": "COMBO",
-                      "x": -1,
-                      "y": 0,
-                      "x2": 0.692,
-                      "y2": 0.631,
-                      "holdMs": 2400,
-                      "count": 16,
+                      "value": 90,
                       "ms": 100,
-                      "note": "Aufheben-Knopf 16x in 2,4 s"
-                    },
-                    {
-                      "type": "SET_VAR",
-                      "name": "hpb",
-                      "value": -1
-                    },
-                    {
-                      "type": "OCR_TO_VAR",
-                      "name": "hpb",
-                      "cond": {
-                        "type": "TEXT",
-                        "region": {
-                          "x": 0.46,
-                          "y": 0.065,
-                          "w": 0.1,
-                          "h": 0.065
+                      "note": "Kampf: Beute schon einsammeln, solange die Ziel-Leiste sichtbar ist (die Figur greift selbst an)",
+                      "body": [
+                        {
+                          "type": "SET_VAR",
+                          "name": "hpa",
+                          "value": -1
+                        },
+                        {
+                          "type": "OCR_TO_VAR",
+                          "name": "hpa",
+                          "cond": {
+                            "type": "TEXT",
+                            "region": {
+                              "x": 0.46,
+                              "y": 0.065,
+                              "w": 0.1,
+                              "h": 0.065
+                            }
+                          },
+                          "note": "Lebens-% vorher",
+                          "text": "pct"
+                        },
+                        {
+                          "type": "COMBO",
+                          "x": -1,
+                          "y": 0,
+                          "x2": 0.692,
+                          "y2": 0.631,
+                          "holdMs": 2400,
+                          "count": 16,
+                          "ms": 100,
+                          "note": "Aufheben-Knopf 16x in 2,4 s"
+                        },
+                        {
+                          "type": "SET_VAR",
+                          "name": "hpb",
+                          "value": -1
+                        },
+                        {
+                          "type": "OCR_TO_VAR",
+                          "name": "hpb",
+                          "cond": {
+                            "type": "TEXT",
+                            "region": {
+                              "x": 0.46,
+                              "y": 0.065,
+                              "w": 0.1,
+                              "h": 0.065
+                            }
+                          },
+                          "note": "Lebens-% nachher",
+                          "text": "pct"
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Stillstand pruefen",
+                          "ms": 50
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Ziel pruefen",
+                          "ms": 100
                         }
-                      },
-                      "note": "Lebens-% nachher",
-                      "text": "pct"
+                      ]
                     },
                     {
-                      "type": "CALL",
-                      "text": "@M2 Stillstand pruefen",
-                      "ms": 50
+                      "type": "WAIT",
+                      "ms": 700,
+                      "note": "Leiste weg? Kurz warten und nochmal pruefen"
                     },
                     {
                       "type": "CALL",
                       "text": "@M2 Ziel pruefen",
                       "ms": 100
+                    },
+                    {
+                      "type": "IF",
+                      "cond": {
+                        "type": "VAR",
+                        "varName": "ziel",
+                        "op": "==",
+                        "value": 0
+                      },
+                      "ms": 50,
+                      "body": [
+                        {
+                          "type": "WAIT",
+                          "ms": 700
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Ziel pruefen",
+                          "ms": 100
+                        },
+                        {
+                          "type": "IF",
+                          "cond": {
+                            "type": "VAR",
+                            "varName": "ziel",
+                            "op": "==",
+                            "value": 0
+                          },
+                          "ms": 50,
+                          "note": "zweimal weg = Metin wirklich tot",
+                          "body": [
+                            {
+                              "type": "BREAK"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "LOG",
+                      "text": "Leiste wieder da - Kampf geht weiter"
                     }
                   ]
                 },
@@ -761,7 +819,7 @@
     {
       "name": "M2 Metin Beute",
       "module": true,
-      "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts. Ignoriert den eigenen Namen (Held ...), Lv-Anzeigen und Meldungen wie 'Yang 123'.",
+      "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts. Ignoriert den eigenen Namen (Held ...), Lv-Anzeigen und Meldungen wie 'Yang 123'. Nur der Bodenbereich (unter der Bildmitte) wird beachtet, damit schwebende Schadenszahlen und Chat nicht angetippt werden.",
       "steps": [
         {
           "type": "TAP_NEW",
@@ -770,9 +828,9 @@
             "text": "lv,ly,lu,held,heid,schlac,metin,hungrig,wolf,keiler,alpha,grauwolf",
             "region": {
               "x": 0.12,
-              "y": 0.15,
+              "y": 0.4,
               "w": 0.76,
-              "h": 0.62
+              "h": 0.37
             }
           },
           "x": 0.692,
