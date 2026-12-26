@@ -753,7 +753,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 val thumbs = ArrayList<Bitmap>()
                 for (r in 0 until 8) for (c in 0 until 6) {
                     val fx = (tx + (-0.1013f + c * 0.0386f) * W) / W; val fy = (ty + (0.122f + r * 0.0838f) * H) / H
-                    if (Vision.slotFilled(b, fx, fy, 0.0386f, 0.0838f)) Vision.slotCrop(b, fx, fy, 0.0386f, 0.0838f)?.let { thumbs.add(it) }
+                    if (InventoryVision.slotFilled(b, fx, fy, 0.0386f, 0.0838f)) InventoryVision.slotCrop(b, fx, fy, 0.0386f, 0.0838f)?.let { thumbs.add(it) }
                 }
                 picker.removeAllViews()
                 if (thumbs.isEmpty()) { RunLog.add("Keine Items im Inventar gefunden"); return@launch }

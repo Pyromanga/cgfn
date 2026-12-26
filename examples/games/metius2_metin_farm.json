@@ -1332,7 +1332,7 @@
     "name": "Metius2: Metin-Farm (alle Kanaele)",
     "targetPackage": "com.EyaGameStudio.Metius2Global",
     "maxRuntimeSec": 0,
-    "description": "Endlos: Kanal 1 bis 6. Pro Kanal Kamera drehen bis ein leuchtender Metin sichtbar ist (Farb-Erkennung, funktioniert auch wenn er weit weg ist), doppelt anklicken bis er stirbt, Beute aufheben, naechster Kanal.",
+    "description": "Endlos: Kanal 1 bis 6. Pro Kanal einmal rundherum schauen, bis das rote Namensschild 'Metin der ...' sichtbar ist (Bild-Erkennung, unabhaengig von Aura-Farbe und Entfernung), erst dann aufsitzen/Skills, Stein doppelt anklicken bis er stirbt, Beute aufheben, nach einem Kill vor dem Wechsel das Inventar aufraeumen.",
     "steps": [
       {
         "type": "CALL",

@@ -24,7 +24,7 @@ data class Region(val x: Float = 0f, val y: Float = 0f, val w: Float = 1f, val h
 }
 
 enum class CondType(val label: String) {
-    IMAGE("Bild"), PIXEL("Pixelfarbe"), TEXT("Text (OCR)"), NODE("UI-Element"), VAR("Variable"), APP("App im Vordergrund"), GLOW("Leuchtendes Objekt"), MOTION("Bewegung im Bild")
+    IMAGE("Bild"), PIXEL("Pixelfarbe"), TEXT("Text (OCR)"), NODE("UI-Element"), VAR("Variable"), APP("App im Vordergrund"), GLOW("Metin (Namensschild)"), MOTION("Bewegung im Bild")
 }
 
 @Serializable
@@ -174,7 +174,7 @@ fun Cond.describe(): String {
         CondType.PIXEL -> "Pixel (${pct(x)}%,${pct(y)}%) = #${"%06X".format(color and 0xFFFFFF)}"
         CondType.TEXT -> "Text \"$text\"" + if (region.isFull) "" else " [Bereich]"
         CondType.MOTION -> "Bewegung im Bild (Figur laeuft / Kamera scrollt)" + if (region.isFull) "" else " [Bereich]"
-        CondType.GLOW -> "Leuchtendes Objekt (gelb-gruen)" + if (region.isFull) "" else " [Bereich]"
+        CondType.GLOW -> "Metin sichtbar (rotes Namensschild)"
         CondType.NODE -> "Element " + (if (viewId.isNotBlank()) viewId.substringAfterLast('/') else "\"$text\"")
         CondType.VAR -> "$varName $op $value"
         CondType.APP -> "App $text"

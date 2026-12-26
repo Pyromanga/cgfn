@@ -195,3 +195,25 @@ Findet ein Flow ein Bild nicht, probiert FlowTap: ganzer Bildschirm, andere Groe
 ## 4f. Spiele-Vorlagen (0.5.5)
 
 Flows > "Spiele-Vorlagen anzeigen". Aktuell: **Metius2: Login** (Anmelden, Benachrichtigungs-Dialog abbrechen, AFK-Fenster mit Ja bestaetigen). Quellen in `examples/games/`. Eigene Vorlagen kommen aus Analysen: Analyse > KI > JSON > "KI-Antwort einfuegen".
+
+---
+
+## Architektur (Kurzfassung)
+
+| Baustein | Datei | Aufgabe |
+|---|---|---|
+| Script-Interpreter | `engine/Engine.kt` | fuehrt Flows (JSON: Schritte, Bedingungen, Variablen, Module) aus |
+| Metin-Erkennung | `engine/MetinDetector.kt` | rotes Namensschild „Metin der …“ als Bild finden, Stein darunter als Tippziel |
+| Inventar aufraeumen | `engine/InventoryCleaner.kt` | Tab II: Behalten-Liste (Bilder + Namen), alles andere droppen |
+| Bild-/Pixel-Werkzeuge | `engine/Vision.kt` | Template-Matching mit Selbstheilung, Bewegung, OCR-Zugriff |
+| Texthelfer | `engine/Txt.kt` | OCR-Text normalisieren, Namen unscharf vergleichen |
+| Vorlagen | `examples/games/*.json` → `data/Templates.kt` | Quelle sind die JSON-Dateien; `python3 tools/embed_templates.py` spiegelt sie in die App |
+
+**Metin-Erkennung.** Jeder Metin traegt ein rotes Schild „Metin der …“ in immer gleicher Schrift und Groesse. Die App rechnet das Bild in „Rotheit“ (R − max(G,B)) um und sucht die Vorlage
+`assets/templates/metin_label.png` per Template-Matching (10 ms). Dadurch funktioniert es fuer jede Aura-Farbe und auch weit entfernt; Figur, Pet und Schwert-Leuchten haben kein solches Schild.
+Am PC pruefen: `python3 tools/check_metin_label.py ORDNER_MIT_SCREENSHOTS` (Werte ab 0,82 gelten als Metin; an 20 Screenshots + 5 Szenen lagen Metins bei 0,89–0,97, alles andere ≤ 0,76).
+
+**Inventar.** Plaetze (6 × 8) werden relativ zum Fenstertitel „Inventar“ berechnet. Leer/belegt per Helligkeit, behalten per gelerntem Item-Bild (Flyover → 🎒 Behalten-Liste), Namen im Popup als Zweitsicherung.
+Der Lauf bricht ab, wenn das Fenster verschwindet oder dreimal kein Popup erscheint.
+
+**Lauf-Protokoll.** „📤 Letzten Lauf teilen“ erzeugt ein ZIP mit `run.txt`, Treffer-Bildern (Klickpunkt markiert) und Fehlerbildern.

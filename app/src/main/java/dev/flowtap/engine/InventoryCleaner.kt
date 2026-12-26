@@ -1,0 +1,163 @@
+package dev.flowtap.engine
+
+import android.graphics.Bitmap
+import dev.flowtap.data.Store
+import dev.flowtap.model.Region
+import org.opencv.android.Utils
+import org.opencv.core.Mat
+import org.opencv.imgproc.Imgproc
+
+/** Was der Aufraeumer vom Spiel braucht (vom Engine bereitgestellt) */
+interface InventoryHost {
+    val width: Int
+    val height: Int
+    suspend fun lines(r: Region): List<Pair<String, Pair<Float, Float>>>
+    suspend fun frame(): Bitmap?
+    fun invalidate()
+    suspend fun tap(x: Float, y: Float)
+    suspend fun pause(ms: Long)
+    fun log(msg: String)
+    /** Diagnosebild mit Meldung im Lauf-Protokoll ablegen */
+    fun fail(msg: String)
+}
+
+/** Bildauswertung der Inventarplaetze (Raster 6 x 8, relativ zum Fenstertitel "Inventar") */
+object InventoryVision {
+    /** Inventarplatz als Bild (Mitte fx/fy und Platzgroesse pw/ph in Bruchteilen) */
+    fun slotCrop(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Bitmap? {
+        val x0 = ((fx - pw * 0.42f) * f.width).toInt().coerceIn(0, f.width - 2)
+        val x1 = ((fx + pw * 0.42f) * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = ((fy - ph * 0.42f) * f.height).toInt().coerceIn(0, f.height - 2)
+        val y1 = ((fy + ph * 0.42f) * f.height).toInt().coerceIn(y0 + 1, f.height)
+        return runCatching { Bitmap.createBitmap(f, x0, y0, x1 - x0, y1 - y0) }.getOrNull()
+    }
+
+    /** Leerer Platz = dunkel und ohne Struktur; belegt = Helligkeit schwankt deutlich */
+    fun slotFilled(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Boolean {
+        val x0 = ((fx - pw * 0.3f) * f.width).toInt().coerceIn(0, f.width - 1)
+        val x1 = ((fx + pw * 0.3f) * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = ((fy - ph * 0.3f) * f.height).toInt().coerceIn(0, f.height - 1)
+        val y1 = ((fy + ph * 0.3f) * f.height).toInt().coerceIn(y0 + 1, f.height)
+        var n = 0; var sum = 0.0; var sq = 0.0
+        var y = y0
+        while (y < y1) {
+            var x = x0
+            while (x < x1) {
+                val p = f.getPixel(x, y)
+                val g = (0.299 * ((p shr 16) and 255) + 0.587 * ((p shr 8) and 255) + 0.114 * (p and 255))
+                sum += g; sq += g * g; n++
+                x += 2
+            }
+            y += 2
+        }
+        if (n == 0) return false
+        val m = sum / n
+        return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
+    }
+
+    /** Aehnlichkeit zweier Item-Symbole (-1..1); obere 75 % (ohne "+N"-Zahl unten rechts) */
+    fun iconScore(a: Bitmap, b: Bitmap): Double {
+        Vision.ensure()
+        fun prep(x: Bitmap): Mat {
+            val top = Bitmap.createBitmap(x, 0, 0, x.width, (x.height * 0.75f).toInt().coerceAtLeast(1))
+            val sm = Bitmap.createScaledBitmap(top, 32, 32, true)
+            val m = Mat(); Utils.bitmapToMat(sm, m)
+            val g = Mat(); Imgproc.cvtColor(m, g, Imgproc.COLOR_RGBA2GRAY)
+            return g
+        }
+        val ma = prep(a); val mb = prep(b)
+        val res = Mat()
+        Imgproc.matchTemplate(ma, mb, res, Imgproc.TM_CCOEFF_NORMED)
+        val v = res.get(0, 0)?.get(0) ?: return -1.0
+        return if (v.isNaN()) -1.0 else v
+    }
+}
+
+/**
+ * Raeumt Tab II des Inventars auf: nur Items der Behalten-Liste (Bilder zuerst, Namen als Zweitsicherung) bleiben, alles andere wird fallen gelassen.
+ * Abbruch, wenn das Fenster verschwindet oder dreimal kein Popup erscheint (damit nie ins Spiel getippt wird).
+ */
+class InventoryCleaner(private val g: InventoryHost) {
+    private companion object {
+        /** Items, die mehrere Felder untereinander belegen: die Felder darunter nicht noch einmal pruefen */
+        val TALL = mapOf("guisarme" to 3)
+    }
+
+    suspend fun run() {
+        val keep = Store.keepItems.value.map { Txt.norm(it) }.filter { it.isNotEmpty() }
+        g.invalidate()
+        val title = g.lines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
+        if (title == null) { g.log("Inventar nicht offen - Aufraeumen uebersprungen"); return }
+        var tx = title.second.first; var ty = title.second.second
+        val W = g.width.toFloat(); val H = g.height.toFloat()
+        g.tap(tx - 0.002f * W, ty + 0.056f * H); g.pause(500)
+        g.invalidate(); g.fail("Inventar-Diagnose (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)")
+        var dropped = 0; var kept = 0
+        // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
+        val skipUntil = IntArray(6) { -1 }
+        var noPopup = 0
+                loop@ for (r in 0 until 8) for (c in 0 until 6) {
+            if (r <= skipUntil[c]) continue
+            if (c == 0 && r > 0) {
+                // Fenster noch da und nicht verrutscht? Sonst abbrechen, statt ins Spiel zu tippen
+                g.invalidate()
+                val t2 = g.lines(Region(0.45f, 0.02f, 0.55f, 0.40f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
+                if (t2 == null) { g.log("Inventar-Fenster weg - Aufraeumen abgebrochen"); break@loop }
+                tx = t2.second.first; ty = t2.second.second
+            }
+            val cx = tx + (-0.1013f + c * 0.0386f) * W
+            val cy = ty + (0.122f + r * 0.0838f) * H
+            g.invalidate()
+            val f = g.frame() ?: continue
+            if (!InventoryVision.slotFilled(f, cx / W, cy / H, 0.0386f, 0.0838f)) continue
+            // Gelernte Item-Bilder: passt das Symbol, bleibt das Item ohne Antippen
+            val crop = InventoryVision.slotCrop(f, cx / W, cy / H, 0.0386f, 0.0838f)
+            val icon = if (crop == null) null else Store.keepIcons.value.firstOrNull { ic ->
+                Store.keepIconBitmap(ic.first)?.let { InventoryVision.iconScore(crop, it) >= 0.80 } == true
+            }
+            if (icon != null) {
+                kept++
+                g.log("Inventar: behalten (Bild) Platz ${c + 1}/${r + 1}")
+                skipUntil[c] = r + icon.second - 1
+                continue
+            }
+            g.tap(cx, cy); g.pause(550); g.invalidate()
+            val lines = g.lines(Region(0.25f, 0.10f, 0.50f, 0.78f))
+            val fall = lines.firstOrNull { Txt.norm(it.first).contains("fallenlassen") }
+            if (fall == null) {
+                g.log("Platz ${c + 1}/${r + 1}: kein Popup")
+                if (++noPopup == 3) { g.fail("Inventar: dreimal kein Popup"); g.log("Inventar: kein Popup - Aufraeumen abgebrochen"); break@loop }
+                continue
+            }
+            noPopup = 0
+            // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
+            val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
+            val hit = named.firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
+            if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
+                g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
+                g.tap(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); g.pause(450)
+                continue
+            }
+            if (hit != null) {
+                kept++
+                g.log("Inventar: behalten \"${hit.first.take(24)}\"")
+                g.tap(0.603f * W, hit.second.second); g.pause(450)
+                val hn = Txt.norm(hit.first)
+                skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
+            } else {
+                dropped++
+                g.log("Inventar: droppe \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
+                g.tap(fall.second.first, fall.second.second); g.pause(700); g.invalidate()
+                val ja = g.lines(Region(0.25f, 0.45f, 0.50f, 0.40f)).firstOrNull { Txt.norm(it.first) == "ja" }
+                if (ja != null) g.tap(ja.second.first, ja.second.second) else g.tap(0.422f * W, 0.688f * H)
+                g.pause(800)
+            }
+        }
+        g.log("Inventar aufgeraeumt: $dropped gedroppt, $kept behalten")
+        g.invalidate()
+        g.lines(Region(0.55f, 0.04f, 0.45f, 0.34f)).firstOrNull { Txt.norm(it.first).contains("inventar") }?.let {
+            g.tap(it.second.first + 0.0986f * W, it.second.second); g.pause(600)
+        }
+    }
+
+}

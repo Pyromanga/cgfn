@@ -116,7 +116,7 @@ fun CondEditor(c: Cond, onChange: (Cond) -> Unit, allowed: List<CondType> = Cond
                 Text("Stimmt, wenn sich das Bild im Bereich zwischen zwei Aufnahmen stark aendert (z.B. Figur laeuft). Schwelle = Anteil geaenderter Pixel.", style = MaterialTheme.typography.bodySmall)
             }
             CondType.GLOW -> {
-                Text("Findet einen leuchtenden Fleck (gelb-gruene oder Feuer-Aura, z.B. Metin). Nur der Bereich oben zaehlt.", style = MaterialTheme.typography.bodySmall)
+                Text("Findet einen Metin am roten Namensschild \"Metin der ...\" (Bild-Erkennung, unabhaengig von Aura-Farbe und Entfernung) und liefert den Stein darunter als Tippposition.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
