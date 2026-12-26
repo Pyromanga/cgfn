@@ -133,6 +133,15 @@ class InventoryCleaner(private val g: InventoryHost) {
             // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
             val hit = named.firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
+            // Blauer Bonus ("Chance auf EXP-Bonus / doppeltes Yang / doppelte Gegenstaende"): solche Items immer behalten
+            if (hit == null && lines.any { Txt.fuzzyHas(Txt.norm(it.first), "chanceauf") }) {
+                kept++
+                val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
+                    ?: (fall.second.second - 0.54f * H)
+                g.log("Inventar: behalten (Bonus \"Chance auf\") \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
+                g.tap(0.603f * W, titleY); g.pause(450)
+                continue
+            }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
                 g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
                 g.tap(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); g.pause(450)
