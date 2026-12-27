@@ -22,7 +22,7 @@
               "type": "TAP",
               "x": 0.968,
               "y": 0.147,
-              "ms": 700,
+              "ms": 500,
               "note": "Inventar schliessen (X)"
             }
           ],
@@ -46,7 +46,7 @@
               "type": "TAP",
               "x": 0.71,
               "y": 0.152,
-              "ms": 700,
+              "ms": 500,
               "note": "Ausruestungsfenster schliessen (X)"
             }
           ],
@@ -70,7 +70,7 @@
               "type": "TAP",
               "x": 0.4235,
               "y": 0.118,
-              "ms": 700,
+              "ms": 500,
               "note": "Autojagd-Fenster schliessen (X)"
             }
           ],
@@ -123,32 +123,32 @@
     {
       "name": "M2 Aufsitzen",
       "module": true,
-      "description": "Wartet bis der Ladebildschirm weg ist, wirkt beide Skills (Cast-Zeit abwarten) und steigt dann auf. Skill-Plaetze: untere Leiste, 2. Reihe, Platz 1 und 2 (Koordinaten fuer diesen Charakter). ACHTUNG: sitzt man schon auf, steigt man wieder ab.",
+      "description": "Wartet bis der Ladebildschirm weg ist, wirkt beide Skills (Cast-Zeit abwarten) und steigt dann auf. Skill-Plaetze: untere Leiste, 2. Reihe, Platz 1 und 2 (Koordinaten fuer diesen Charakter). ACHTUNG: sitzt man schon auf, steigt man wieder ab. Wartezeiten nach den Skills und dem Sattel sind knapp gehalten (je 1,7 s / 1,2 s); wenn ein Skill nicht fertig wirkt, in diesem Modul die Zeiten erhoehen.",
       "steps": [
         {
           "type": "WAIT",
-          "ms": 300,
+          "ms": 150,
           "note": "kurz warten"
         },
         {
           "type": "TAP",
           "x": 0.596,
           "y": 0.774,
-          "ms": 2800,
+          "ms": 1700,
           "note": "Skill 1 wirken"
         },
         {
           "type": "TAP",
           "x": 0.659,
           "y": 0.774,
-          "ms": 2800,
+          "ms": 1700,
           "note": "Skill 2 wirken"
         },
         {
           "type": "TAP",
           "x": 0.617,
           "y": 0.631,
-          "ms": 1800,
+          "ms": 1200,
           "note": "Sattel (Reittier rufen)"
         }
       ]
@@ -432,7 +432,7 @@
                   "x2": 0.5,
                   "y2": 0.42,
                   "holdMs": 300,
-                  "ms": 700,
+                  "ms": 400,
                   "note": "Kamera nach unten"
                 }
               ]
@@ -455,7 +455,7 @@
                   "x2": 0.5,
                   "y2": 0.22,
                   "holdMs": 300,
-                  "ms": 700,
+                  "ms": 400,
                   "note": "Kamera nach oben"
                 }
               ]
@@ -478,7 +478,7 @@
                   "x2": 0.5,
                   "y2": 0.22,
                   "holdMs": 300,
-                  "ms": 700,
+                  "ms": 400,
                   "note": "Kamera noch weiter nach oben"
                 }
               ]
@@ -535,7 +535,7 @@
               "timeoutMs": 2000,
               "value": 0,
               "count": 2,
-              "ms": 700,
+              "ms": 500,
               "note": "Doppelklick auf den Metin"
             },
             {
@@ -640,7 +640,7 @@
                           "timeoutMs": 1000,
                           "value": 0,
                           "count": 2,
-                          "ms": 700,
+                          "ms": 500,
                           "note": "Steht still: Metin erneut doppelt antippen"
                         }
                       ],
