@@ -372,7 +372,7 @@
     {
       "name": "M2 Metin toeten",
       "module": true,
-      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen.",
+      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen. Ist die Leiste weg, der Metin aber noch zu sehen (z. B. von einer Meldung verdeckt), wird er neu angeklickt statt als tot gewertet (max. 3x).",
       "steps": [
         {
           "type": "SET_VAR",
@@ -393,6 +393,11 @@
               "type": "CALL",
               "text": "@M2 Chat schliessen",
               "ms": 50
+            },
+            {
+              "type": "SET_VAR",
+              "name": "ghost",
+              "value": 0
             },
             {
               "type": "ADD_VAR",
@@ -800,7 +805,80 @@
                           "note": "zweimal weg = Metin wirklich tot",
                           "body": [
                             {
-                              "type": "BREAK"
+                              "type": "IF",
+                              "cond": {
+                                "type": "GLOW",
+                                "threshold": 0.0009,
+                                "region": {
+                                  "x": 0.08,
+                                  "y": 0.2,
+                                  "w": 0.84,
+                                  "h": 0.55
+                                },
+                                "text": "Metin"
+                              },
+                              "ms": 80,
+                              "note": "Leiste weg, aber Metin noch im Bild?",
+                              "body": [
+                                {
+                                  "type": "ADD_VAR",
+                                  "name": "ghost",
+                                  "value": 1
+                                },
+                                {
+                                  "type": "LOG",
+                                  "text": "Leiste weg, Metin noch sichtbar - neu anklicken"
+                                },
+                                {
+                                  "type": "IF",
+                                  "cond": {
+                                    "type": "VAR",
+                                    "varName": "ghost",
+                                    "op": ">=",
+                                    "value": 3
+                                  },
+                                  "ms": 30,
+                                  "note": "3x vergeblich: als tot werten",
+                                  "body": [
+                                    {
+                                      "type": "BREAK"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "TAP_IMAGE",
+                                  "cond": {
+                                    "type": "GLOW",
+                                    "threshold": 0.0009,
+                                    "region": {
+                                      "x": 0.08,
+                                      "y": 0.2,
+                                      "w": 0.84,
+                                      "h": 0.55
+                                    },
+                                    "text": "Metin"
+                                  },
+                                  "timeoutMs": 1200,
+                                  "value": 0,
+                                  "count": 2,
+                                  "ms": 600,
+                                  "note": "Metin erneut doppelt antippen"
+                                },
+                                {
+                                  "type": "WAIT",
+                                  "ms": 600
+                                },
+                                {
+                                  "type": "CALL",
+                                  "text": "@M2 Ziel pruefen",
+                                  "ms": 100
+                                }
+                              ],
+                              "elseBody": [
+                                {
+                                  "type": "BREAK"
+                                }
+                              ]
                             }
                           ]
                         }
