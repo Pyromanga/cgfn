@@ -117,19 +117,13 @@ class InventoryCleaner(private val g: InventoryHost) {
         // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
         val skipUntil = IntArray(6) { -1 }
         var noPopup = 0
-                loop@ for (r in 0 until 8) for (c in 0 until 6) {
+        // Ein Bild fuer das ganze Raster: Plaetze aendern sich beim Droppen nicht (nichts rutscht nach), das spart ein Bildschirmfoto je Platz
+        var f0 = g.frame() ?: return null
+        for (r in 0 until 8) for (c in 0 until 6) {
             if (r <= skipUntil[c]) continue
-            if (c == 0 && r > 0) {
-                // Fenster noch da und nicht verrutscht? Sonst abbrechen, statt ins Spiel zu tippen
-                g.invalidate()
-                val t2 = g.lines(Region(0.45f, 0.02f, 0.55f, 0.40f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
-                if (t2 == null) { g.log("Inventar-Fenster weg - Aufraeumen abgebrochen"); return null }
-                tx = t2.second.first; ty = t2.second.second
-            }
             val cx = tx + (-0.1013f + c * 0.0386f) * W
             val cy = ty + (0.122f + r * 0.0838f) * H
-            g.invalidate()
-            val f = g.frame() ?: continue
+            val f = f0
             if (!InventoryVision.slotFilled(f, cx / W, cy / H, 0.0386f, 0.0838f)) continue
             // Gelernte Item-Bilder: passt das Symbol, bleibt das Item ohne Antippen
             val crop = InventoryVision.slotCrop(f, cx / W, cy / H, 0.0386f, 0.0838f)
@@ -142,12 +136,18 @@ class InventoryCleaner(private val g: InventoryHost) {
                 skipUntil[c] = r + icon.second - 1
                 continue
             }
-            g.tap(cx, cy); g.pause(550); g.invalidate()
+            g.tap(cx, cy); g.pause(400); g.invalidate()
             val lines = g.lines(Region(0.25f, 0.10f, 0.50f, 0.78f))
             val fall = lines.firstOrNull { Txt.norm(it.first).contains("fallenlassen") }
             if (fall == null) {
                 g.log("Platz ${c + 1}/${r + 1}: kein Popup")
                 if (++noPopup == 3) { g.fail("Inventar: dreimal kein Popup"); g.log("Inventar: kein Popup - Aufraeumen abgebrochen"); return null }
+                // Fenster verrutscht? Titel neu suchen und das Raster-Bild neu aufnehmen
+                g.invalidate()
+                val t2 = g.lines(Region(0.45f, 0.02f, 0.55f, 0.40f)).firstOrNull { Txt.norm(it.first).contains("inventar") }
+                if (t2 == null) { g.log("Inventar-Fenster weg - Aufraeumen abgebrochen"); return null }
+                tx = t2.second.first; ty = t2.second.second
+                g.invalidate(); f0 = g.frame() ?: return null
                 continue
             }
             noPopup = 0
@@ -160,12 +160,12 @@ class InventoryCleaner(private val g: InventoryHost) {
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
                 g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
-                g.tap(0.603f * W, titleY); g.pause(450)
+                g.tap(0.603f * W, titleY); g.pause(300)
                 continue
             }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
                 g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
-                g.tap(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); g.pause(450)
+                g.tap(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); g.pause(300)
                 continue
             }
             if (hit != null) {
@@ -176,16 +176,16 @@ class InventoryCleaner(private val g: InventoryHost) {
                     val rows = TALL.entries.firstOrNull { Txt.norm(hit.first).contains(it.key) }?.value ?: 1
                     Store.addKeepIcon(crop, rows); g.log("Inventar: Symbol von \"${hit.first.take(24)}\" gelernt")
                 }
-                g.tap(0.603f * W, if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H))); g.pause(450)
+                g.tap(0.603f * W, if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H))); g.pause(300)
                 val hn = Txt.norm(hit.first)
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
             } else {
                 dropped++
                 g.log("Inventar: droppe \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
-                g.tap(fall.second.first, fall.second.second); g.pause(700); g.invalidate()
+                g.tap(fall.second.first, fall.second.second); g.pause(450); g.invalidate()
                 val ja = g.lines(Region(0.25f, 0.45f, 0.50f, 0.40f)).firstOrNull { Txt.norm(it.first) == "ja" }
                 if (ja != null) g.tap(ja.second.first, ja.second.second) else g.tap(0.422f * W, 0.688f * H)
-                g.pause(800)
+                g.pause(550)
             }
         }
         g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")

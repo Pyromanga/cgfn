@@ -372,7 +372,7 @@
     {
       "name": "M2 Metin toeten",
       "module": true,
-      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen. Ist die Leiste weg, der Metin aber noch zu sehen (z. B. von einer Meldung verdeckt), wird er neu angeklickt statt als tot gewertet (max. 3x).",
+      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen. Ist die Leiste weg, der Metin aber noch zu sehen (z. B. von einer Meldung verdeckt), wird er neu angeklickt statt als tot gewertet (max. 3x). Nach ca. 45 Kampfrunden (rund 2 Minuten) wird abgebrochen, damit der Lauf nicht an einem falschen Ziel haengt.",
       "steps": [
         {
           "type": "SET_VAR",
@@ -676,6 +676,11 @@
               "body": [
                 {
                   "type": "SET_VAR",
+                  "name": "fr2",
+                  "value": 0
+                },
+                {
+                  "type": "SET_VAR",
                   "name": "stall",
                   "value": 0
                 },
@@ -761,6 +766,38 @@
                           "type": "CALL",
                           "text": "@M2 Ziel ist Metin",
                           "ms": 50
+                        },
+                        {
+                          "type": "ADD_VAR",
+                          "name": "fr2",
+                          "value": 1
+                        },
+                        {
+                          "type": "IF",
+                          "cond": {
+                            "type": "VAR",
+                            "varName": "fr2",
+                            "op": ">=",
+                            "value": 45
+                          },
+                          "ms": 30,
+                          "note": "Kampf dauert viel zu lange (ca. 2 Min)",
+                          "body": [
+                            {
+                              "type": "LOG",
+                              "text": "Kampf dauert zu lange - weiter"
+                            },
+                            {
+                              "type": "SET_VAR",
+                              "name": "ziel",
+                              "value": 0
+                            },
+                            {
+                              "type": "SET_VAR",
+                              "name": "ghost",
+                              "value": 2
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1114,7 +1151,7 @@
                   "ms": 300
                 },
                 {
-                  "type": "SET_VAR",
+                  "type": "ADD_VAR",
                   "name": "dirty",
                   "value": 1
                 }
@@ -1986,6 +2023,12 @@
       },
       {
         "type": "SET_VAR",
+        "name": "cleanEvery",
+        "value": 2,
+        "note": "Inventar nur jeden 2. Kill aufraeumen (1 = jedes Mal)"
+      },
+      {
+        "type": "SET_VAR",
         "name": "dirty",
         "value": 0
       },
@@ -2204,11 +2247,12 @@
                 "cond": {
                   "type": "VAR",
                   "varName": "dirty",
-                  "op": "==",
-                  "value": 1
+                  "op": ">=",
+                  "value": 0,
+                  "text": "cleanEvery"
                 },
                 "ms": 100,
-                "note": "Nur aufraeumen, wenn seit dem letzten Mal ein Metin getoetet wurde",
+                "note": "Aufraeumen alle N Kills (cleanEvery)",
                 "body": [
                   {
                     "type": "CALL",
