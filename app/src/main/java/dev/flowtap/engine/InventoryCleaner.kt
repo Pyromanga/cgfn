@@ -170,6 +170,11 @@ class InventoryCleaner(private val g: InventoryHost) {
             if (hit != null) {
                 kept++
                 g.log("Inventar: behalten \"${hit.first.take(24)}\"")
+                // Bestaetigter Treffer ueber den Namen: Symbol automatisch lernen, damit der naechste dieser Art ohne Textlesen erkannt wird
+                if (hit in named && crop != null && Txt.norm(hit.first).length >= 6 && Store.keepIcons.value.size < 12) {
+                    val rows = TALL.entries.firstOrNull { Txt.norm(hit.first).contains(it.key) }?.value ?: 1
+                    Store.addKeepIcon(crop, rows); g.log("Inventar: Symbol von \"${hit.first.take(24)}\" gelernt")
+                }
                 g.tap(0.603f * W, if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H))); g.pause(450)
                 val hn = Txt.norm(hit.first)
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)

@@ -52,10 +52,10 @@ object Store {
     private val iconCache = HashMap<String, Bitmap>()
     private fun keepDir() = File(app.filesDir, "keep").also { it.mkdirs() }
     private fun saveIcons() = prefs.edit().putString("keepicons", _keepIcons.value.joinToString("|") { "${it.first}:${it.second}" }).apply()
-    fun addKeepIcon(b: Bitmap) {
+    fun addKeepIcon(b: Bitmap, rows: Int = 1) {
         val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
         File(keepDir(), "$id.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        _keepIcons.value = _keepIcons.value + (id to 1); saveIcons()
+        _keepIcons.value = _keepIcons.value + (id to rows); saveIcons()
     }
     fun removeKeepIcon(id: String) {
         File(keepDir(), "$id.png").delete(); iconCache.remove(id)
