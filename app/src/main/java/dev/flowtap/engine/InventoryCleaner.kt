@@ -55,6 +55,19 @@ object InventoryVision {
         return Math.sqrt((sq / n - m * m).coerceAtLeast(0.0)) > 12.0
     }
 
+    /** Anzahl kraeftig blauer Pixel (Bonus-Schrift) um eine Textzeile (Mitte cx/cy in Pixeln); normale Zeilen kommen auf unter ~130, die blaue Bonus-Zeile auf >1000 */
+    fun blueText(f: Bitmap, cx: Float, cy: Float): Int {
+        val x0 = (cx - 0.12f * f.width).toInt().coerceIn(0, f.width - 1); val x1 = (cx + 0.12f * f.width).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = (cy - 0.014f * f.height).toInt().coerceIn(0, f.height - 1); val y1 = (cy + 0.014f * f.height).toInt().coerceIn(y0 + 1, f.height)
+        var n = 0
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val p = f.getPixel(x, y)
+            val r = (p shr 16) and 255; val gg = (p shr 8) and 255; val b = p and 255
+            if (b > 140 && b > r + 50 && b > gg + 15) n++
+        }
+        return n
+    }
+
     /** Aehnlichkeit zweier Item-Symbole (-1..1); obere 75 % (ohne "+N"-Zahl unten rechts) */
     fun iconScore(a: Bitmap, b: Bitmap): Double {
         Vision.ensure()
@@ -155,7 +168,9 @@ class InventoryCleaner(private val g: InventoryHost) {
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
             val hit = (named + lines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
             // Blauer Bonus ("Chance auf EXP-Bonus / doppeltes Yang / doppelte Gegenstaende"): solche Items immer behalten
-            if (hit == null && bonus.isNotEmpty() && lines.any { l -> val t = Txt.norm(l.first); bonus.any { Txt.fuzzyHas(t, it) } }) {
+            // Nur eine BLAUE Zeile mit dem Bonus-Text zaehlt (normale Werte wie "+8 %" sind weiss/gruen)
+        val shot = g.frame()
+        if (hit == null && bonus.isNotEmpty() && shot != null && lines.any { l -> val t = Txt.norm(l.first); bonus.any { Txt.fuzzyHas(t, it) } && InventoryVision.blueText(shot, l.second.first, l.second.second) >= 250 }) {
                 kept++
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
