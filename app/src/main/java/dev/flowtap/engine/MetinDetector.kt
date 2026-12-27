@@ -26,7 +26,7 @@ object MetinDetector {
      */
     /** Bester Schild-Wert des letzten Suchlaufs (auch unter der Schwelle), fuers Protokoll */
     @Volatile var lastBest = 0f
-    private const val SURE = 0.80f
+    private const val SURE = 0.78f
 
     fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
         metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->

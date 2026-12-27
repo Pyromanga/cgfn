@@ -78,6 +78,7 @@ class Engine(
 
     private var snap: List<String> = emptyList()
     private var lastBlockedY = -1f
+    private var lastBlockedX = -1f
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
     private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
         val x = px / w; val y = py / h
@@ -94,7 +95,8 @@ class Engine(
             if (dx * dx + dy * dy < 1f) return true
             i += 4
         }
-        return (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || y > 0.90f
+        // Minimap/Menue oben rechts, Spielerfenster oben links, Joystick-Flaeche links unten, Chat unten, Bildraender (Stein halb abgeschnitten)
+        return (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || (x < 0.20f && y > 0.55f) || y > 0.88f || x < 0.035f || x > 0.965f
     }
 
     private fun norm(t: String) = Txt.norm(t)
@@ -268,15 +270,18 @@ class Engine(
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
                 val tpl = Store.asset("metin_label") ?: return Hit(false, info = "Vorlage metin_label fehlt")
                 // Liegt ein Metin nur unter Chat/Knoepfen, merken wir uns das in den Variablen blk (1/0), blky (Hoehe in %) und blkworse (1 = tiefer als beim letzten Mal)
-                var blockedY = -1f
+                var blockedX = -1f; var blockedY = -1f
                 val ts = runCatching {
                     MetinDetector.find(f, tpl, { x, y -> blockedByUi(x, y, f.width, f.height) },
-                        { _, y -> if (blockedY < 0f) blockedY = y / f.height; log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
+                        { x, y -> if (blockedY < 0f) { blockedX = x / f.width; blockedY = y / f.height }; log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
                 }.getOrDefault(emptyList())
                 if (ts.isEmpty() && blockedY >= 0f) {
-                    setVar("blk", 1); setVar("blky", (blockedY * 100).toInt())
-                    setVar("blkworse", if (lastBlockedY >= 0f && blockedY > lastBlockedY + 0.005f) 1 else 0)
-                    lastBlockedY = blockedY
+                    // blkmode 1 = Metin ganz unten (Chat): Kamera neigen; 0 = Metin unter Knoepfen/Rand: seitlich drehen, bis er Richtung Bildmitte-links kommt
+                    val pitch = blockedY > 0.84f
+                    setVar("blk", 1); setVar("blky", (blockedY * 100).toInt()); setVar("blkx", (blockedX * 100).toInt()); setVar("blkmode", if (pitch) 1 else 0)
+                    val worse = lastBlockedY >= 0f && (if (pitch) blockedY > lastBlockedY + 0.005f else Math.abs(blockedX - 0.40f) > Math.abs(lastBlockedX - 0.40f) + 0.01f)
+                    setVar("blkworse", if (worse) 1 else 0)
+                    lastBlockedX = blockedX; lastBlockedY = blockedY
                 } else { setVar("blk", 0); setVar("blkworse", 0); lastBlockedY = -1f }
                 val t = ts.firstOrNull() ?: run { RunRecorder.view(f, " (bestes Schild ${"%.2f".format(MetinDetector.lastBest)})"); return Hit(false, info = "kein Metin sichtbar") }
                 RunRecorder.shot("Metin-Schild ${"%.2f".format(t.score)}" + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)

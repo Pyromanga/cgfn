@@ -1640,7 +1640,7 @@
     {
       "name": "M2 Metin freistellen",
       "module": true,
-      "description": "Der Metin liegt unter dem Chat oder einem Knopf (blk = 1): Kamera neigen (und ab dem 3. Versuch seitlich drehen), bis er frei im Bild steht. Rutscht er dabei tiefer (blkworse = 1), wechselt die Neigungsrichtung.",
+      "description": "Der Metin liegt unter Chat, Knoepfen oder am Bildrand (blk = 1). Gezielt bewegen: liegt er ganz unten (blkmode 1), wird die Kamera geneigt; sonst wird seitlich gedreht, bis er Richtung Bildmitte-links wandert. Pro Schritt kurz nachsehen; wird die Lage schlechter (blkworse), wechselt die Richtung, ist er aus dem Bild gedreht, geht es doppelt so weit zurueck.",
       "steps": [
         {
           "type": "SET_VAR",
@@ -1648,87 +1648,101 @@
           "value": 0
         },
         {
-          "type": "SET_VAR",
-          "name": "fr",
-          "value": 0
-        },
-        {
-          "type": "WHILE",
-          "cond": {
-            "type": "VAR",
-            "varName": "blk",
-            "op": "==",
-            "value": 1
-          },
-          "value": 5,
-          "ms": 100,
-          "note": "Kamera bewegen, bis der Metin frei liegt",
+          "type": "LOOP",
+          "count": 6,
+          "note": "Kamera in kleinen Schritten bewegen",
           "body": [
             {
-              "type": "ADD_VAR",
-              "name": "fr",
-              "value": 1
-            },
-            {
               "type": "LOG",
-              "text": "Metin liegt unter Chat/Knopf - Kamera neigen"
+              "text": "Metin liegt unter Bedienelement/Rand - Kamera gezielt bewegen"
             },
             {
               "type": "IF",
               "cond": {
                 "type": "VAR",
-                "varName": "dir",
+                "varName": "blkmode",
                 "op": "==",
-                "value": 0
+                "value": 1
               },
-              "ms": 50,
+              "ms": 30,
+              "note": "ganz unten: neigen",
               "body": [
                 {
-                  "type": "SWIPE",
-                  "x": 0.5,
-                  "y": 0.42,
-                  "x2": 0.5,
-                  "y2": 0.26,
-                  "holdMs": 300,
-                  "ms": 500,
-                  "note": "Kamera neigen (Finger hoch)"
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "dir",
+                    "op": "==",
+                    "value": 0
+                  },
+                  "ms": 30,
+                  "body": [
+                    {
+                      "type": "SWIPE",
+                      "x": 0.5,
+                      "y": 0.4,
+                      "x2": 0.5,
+                      "y2": 0.28,
+                      "holdMs": 350,
+                      "ms": 450,
+                      "note": "Kamera neigen (Finger hoch)"
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "SWIPE",
+                      "x": 0.5,
+                      "y": 0.28,
+                      "x2": 0.5,
+                      "y2": 0.4,
+                      "holdMs": 350,
+                      "ms": 450,
+                      "note": "Kamera neigen (Finger runter)"
+                    }
+                  ]
                 }
               ],
               "elseBody": [
                 {
-                  "type": "SWIPE",
-                  "x": 0.5,
-                  "y": 0.26,
-                  "x2": 0.5,
-                  "y2": 0.42,
-                  "holdMs": 300,
-                  "ms": 500,
-                  "note": "Kamera neigen (Finger runter)"
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "dir",
+                    "op": "==",
+                    "value": 0
+                  },
+                  "ms": 30,
+                  "body": [
+                    {
+                      "type": "SWIPE",
+                      "x": 0.45,
+                      "y": 0.3,
+                      "x2": 0.55,
+                      "y2": 0.3,
+                      "holdMs": 350,
+                      "ms": 450,
+                      "note": "Kamera drehen (Finger rechts)"
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "SWIPE",
+                      "x": 0.55,
+                      "y": 0.3,
+                      "x2": 0.45,
+                      "y2": 0.3,
+                      "holdMs": 350,
+                      "ms": 450,
+                      "note": "Kamera drehen (Finger links)"
+                    }
+                  ]
                 }
               ]
             },
             {
-              "type": "IF",
-              "cond": {
-                "type": "VAR",
-                "varName": "fr",
-                "op": ">=",
-                "value": 3
-              },
-              "ms": 50,
-              "note": "zusaetzlich seitlich drehen",
-              "body": [
-                {
-                  "type": "SWIPE",
-                  "x": 0.4,
-                  "y": 0.3,
-                  "x2": 0.55,
-                  "y2": 0.3,
-                  "holdMs": 300,
-                  "ms": 500,
-                  "note": "Kamera leicht drehen"
-                }
-              ]
+              "type": "WAIT",
+              "ms": 350,
+              "note": "Kamera ausschwingen lassen"
             },
             {
               "type": "IF",
@@ -1743,7 +1757,7 @@
                 },
                 "text": "Metin"
               },
-              "ms": 100,
+              "ms": 80,
               "note": "Metin jetzt frei?",
               "body": [
                 {
@@ -1759,12 +1773,12 @@
               "type": "IF",
               "cond": {
                 "type": "VAR",
-                "varName": "blkworse",
+                "varName": "blk",
                 "op": "==",
-                "value": 1
+                "value": 0
               },
-              "ms": 50,
-              "note": "wurde tiefer: andere Richtung",
+              "ms": 30,
+              "note": "Metin aus dem Bild gedreht: zurueck",
               "body": [
                 {
                   "type": "IF",
@@ -1774,7 +1788,154 @@
                     "op": "==",
                     "value": 0
                   },
-                  "ms": 50,
+                  "ms": 30,
+                  "body": [
+                    {
+                      "type": "SET_VAR",
+                      "name": "dir",
+                      "value": 1
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "SET_VAR",
+                      "name": "dir",
+                      "value": 0
+                    }
+                  ]
+                },
+                {
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "blkmode",
+                    "op": "==",
+                    "value": 1
+                  },
+                  "ms": 30,
+                  "body": [
+                    {
+                      "type": "IF",
+                      "cond": {
+                        "type": "VAR",
+                        "varName": "dir",
+                        "op": "==",
+                        "value": 0
+                      },
+                      "ms": 30,
+                      "body": [
+                        {
+                          "type": "SWIPE",
+                          "x": 0.5,
+                          "y": 0.42,
+                          "x2": 0.5,
+                          "y2": 0.2,
+                          "holdMs": 450,
+                          "ms": 450,
+                          "note": "zurueck neigen"
+                        }
+                      ],
+                      "elseBody": [
+                        {
+                          "type": "SWIPE",
+                          "x": 0.5,
+                          "y": 0.2,
+                          "x2": 0.5,
+                          "y2": 0.42,
+                          "holdMs": 450,
+                          "ms": 450,
+                          "note": "zurueck neigen"
+                        }
+                      ]
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "IF",
+                      "cond": {
+                        "type": "VAR",
+                        "varName": "dir",
+                        "op": "==",
+                        "value": 0
+                      },
+                      "ms": 30,
+                      "body": [
+                        {
+                          "type": "SWIPE",
+                          "x": 0.4,
+                          "y": 0.3,
+                          "x2": 0.6,
+                          "y2": 0.3,
+                          "holdMs": 450,
+                          "ms": 450,
+                          "note": "zurueck drehen"
+                        }
+                      ],
+                      "elseBody": [
+                        {
+                          "type": "SWIPE",
+                          "x": 0.6,
+                          "y": 0.3,
+                          "x2": 0.4,
+                          "y2": 0.3,
+                          "holdMs": 450,
+                          "ms": 450,
+                          "note": "zurueck drehen"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "WAIT",
+                  "ms": 350
+                },
+                {
+                  "type": "IF",
+                  "cond": {
+                    "type": "GLOW",
+                    "threshold": 0.0009,
+                    "region": {
+                      "x": 0.02,
+                      "y": 0.1,
+                      "w": 0.96,
+                      "h": 0.6
+                    },
+                    "text": "Metin"
+                  },
+                  "ms": 80,
+                  "body": [
+                    {
+                      "type": "LOG",
+                      "text": "Metin frei"
+                    },
+                    {
+                      "type": "BREAK"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "IF",
+              "cond": {
+                "type": "VAR",
+                "varName": "blkworse",
+                "op": "==",
+                "value": 1
+              },
+              "ms": 30,
+              "note": "wurde schlechter: andere Richtung",
+              "body": [
+                {
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "dir",
+                    "op": "==",
+                    "value": 0
+                  },
+                  "ms": 30,
                   "body": [
                     {
                       "type": "SET_VAR",
