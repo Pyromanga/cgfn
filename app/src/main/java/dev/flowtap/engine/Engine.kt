@@ -96,7 +96,7 @@ class Engine(
             i += 4
         }
         // Minimap/Menue oben rechts, Spielerfenster oben links, Joystick-Flaeche links unten, Chat unten, Bildraender (Stein halb abgeschnitten)
-        return (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || (x < 0.20f && y > 0.55f) || y > 0.88f || x < 0.035f || x > 0.965f
+        return (x > 0.70f && y < 0.42f) || (x < 0.18f && y < 0.30f) || (x < 0.20f && y > 0.55f) || (x in 0.17f..0.68f && y > 0.76f) /* Chat-Vorschau unten Mitte: Doppeltipp oeffnet den Chat */ || y > 0.88f || x < 0.035f || x > 0.965f
     }
 
     private fun norm(t: String) = Txt.norm(t)
@@ -277,7 +277,7 @@ class Engine(
                 }.getOrDefault(emptyList())
                 if (ts.isEmpty() && blockedY >= 0f) {
                     // blkmode 1 = Metin ganz unten (Chat): Kamera neigen; 0 = Metin unter Knoepfen/Rand: seitlich drehen, bis er Richtung Bildmitte-links kommt
-                    val pitch = blockedY > 0.84f
+                    val pitch = blockedY > 0.84f || (blockedX in 0.15f..0.70f && blockedY > 0.74f)
                     setVar("blk", 1); setVar("blky", (blockedY * 100).toInt()); setVar("blkx", (blockedX * 100).toInt()); setVar("blkmode", if (pitch) 1 else 0)
                     val worse = lastBlockedY >= 0f && (if (pitch) blockedY > lastBlockedY + 0.005f else Math.abs(blockedX - 0.40f) > Math.abs(lastBlockedX - 0.40f) + 0.01f)
                     setVar("blkworse", if (worse) 1 else 0)
