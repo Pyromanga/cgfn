@@ -278,7 +278,7 @@ class Engine(
                     setVar("blkworse", if (lastBlockedY >= 0f && blockedY > lastBlockedY + 0.005f) 1 else 0)
                     lastBlockedY = blockedY
                 } else { setVar("blk", 0); setVar("blkworse", 0); lastBlockedY = -1f }
-                val t = ts.firstOrNull() ?: run { RunRecorder.view(f); return Hit(false, info = "kein Metin sichtbar") }
+                val t = ts.firstOrNull() ?: run { RunRecorder.view(f, " (bestes Schild ${"%.2f".format(MetinDetector.lastBest)})"); return Hit(false, info = "kein Metin sichtbar") }
                 RunRecorder.shot("Metin-Schild ${"%.2f".format(t.score)}" + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
                 Hit(true, t.x, t.y, "Metin-Schild + Stein")
             }

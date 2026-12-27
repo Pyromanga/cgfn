@@ -49,17 +49,17 @@ object RunRecorder {
      * Ansicht ohne Treffer (z.B. beim Umschauen nach dem Kanalwechsel): zeigt, was der Bot gesehen hat. Hoechstens alle 0,7 s,
      * es bleiben die letzten 8 Bilder (ansicht_0..7.jpg, die Reihenfolge steht im Protokoll).
      */
-    @Synchronized fun view(frame: Bitmap?) {
+    @Synchronized fun view(frame: Bitmap?, note: String = "") {
         val t = System.currentTimeMillis()
         if (curId.isEmpty() || frame == null || t - lastView < 700) return
         lastView = t
         val k = views % 8
         views++
-        line("ANSICHT $views ohne Metin  [Bild ansicht_$k.jpg]")
+        line("ANSICHT $views ohne Metin$note  [Bild ansicht_$k.jpg]")
         runCatching {
-            val sc = 480f / frame.width
-            val small = Bitmap.createScaledBitmap(frame, 480, (frame.height * sc).toInt(), true)
-            File(File(dir, curId), "ansicht_$k.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 50, it) }
+            val sc = 900f / frame.width
+            val small = Bitmap.createScaledBitmap(frame, 900, (frame.height * sc).toInt(), true)
+            File(File(dir, curId), "ansicht_$k.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }
         }
     }
     /** Kleines Trefferbild (480 px, JPEG 55 %, ca. 25 KB) mit Markierung merken, max. 14 pro Lauf */

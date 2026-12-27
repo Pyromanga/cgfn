@@ -24,12 +24,18 @@ object MetinDetector {
      * Alle sichtbaren Metins, der Bildmitte am naechsten zuerst. [blocked] sagt, ob ein Punkt unter einem Bedienelement liegt (nicht antippbar);
      * solche Metins werden uebersprungen und ueber [onBlocked] gemeldet.
      */
+    /** Bester Schild-Wert des letzten Suchlaufs (auch unter der Schwelle), fuers Protokoll */
+    @Volatile var lastBest = 0f
+    private const val SURE = 0.80f
+
     fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
         metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->
             val st = runCatching { stoneBelow(f, lb.first, lb.second) }.getOrNull()
             val px = st?.first ?: lb.first
             val py = st?.second ?: (lb.second + 0.10f * f.height)
-            if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null)
+            // Unter 0,80 nur gelten lassen, wenn darunter auch ein Stein erkannt wurde (Schild im Dunkeln/vor Gras ist schwaecher)
+            if (lb.third < SURE && st == null) null
+            else if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null)
         }
 
     /**
@@ -37,7 +43,7 @@ object MetinDetector {
      * Gearbeitet wird auf der "Rotheit" (R - max(G,B)), die Vorlage ist die linke Haelfte des Schildes bei 2576 px Breite.
      * Gibt (Mitte x, Mitte y, Wert 0..1) in Bildpixeln zurueck, bester zuerst.
      */
-    private fun metinLabels(b: Bitmap, tpl: Bitmap, minScore: Float = 0.80f): List<Triple<Float, Float, Float>> {
+    private fun metinLabels(b: Bitmap, tpl: Bitmap, minScore: Float = 0.72f): List<Triple<Float, Float, Float>> {
         Vision.ensure()
         val W = 1288
         val sc = W / b.width.toFloat()
@@ -66,6 +72,7 @@ object MetinDetector {
         red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
         red.submat((0.88f * H).toInt(), H, 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
         val out = ArrayList<Triple<Float, Float, Float>>()
+        lastBest = 0f
         // Drei Groessen (+-8 %), falls das Bild des Geraets etwas anders skaliert ist als die Beispielbilder
         for (sz in listOf(1.0, 0.92, 1.08)) {
             val t = Mat(); Imgproc.resize(th, t, Size(56.0 * sz, 12.0 * sz), 0.0, 0.0, Imgproc.INTER_AREA)
@@ -81,6 +88,7 @@ object MetinDetector {
             listOf(ones, energy, weak).forEach { it.release() }
             repeat(4) {
                 val mm = Core.minMaxLoc(res)
+                if (mm.maxVal.toFloat() > lastBest) lastBest = mm.maxVal.toFloat()
                 if (mm.maxVal < minScore) return@repeat
                 val px = mm.maxLoc.x.toInt(); val py = mm.maxLoc.y.toInt()
                 // Schildbreite: nach rechts, solange noch rote Schrift kommt (Luecken bis 7 px)
