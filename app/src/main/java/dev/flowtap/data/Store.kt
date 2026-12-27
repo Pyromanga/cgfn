@@ -44,6 +44,10 @@ object Store {
     private val _keep = MutableStateFlow(listOf("Kupferohrringe", "Silberarmband", "Guisarme"))
     /** Namen von Items, die beim Inventar-Aufraeumen behalten werden */
     val keepItems: StateFlow<List<String>> = _keep
+    private val _keepBonus = MutableStateFlow(listOf("Chance auf"))
+    /** Bonus-Texte im Item-Popup (blaue Zeile): Items mit einem dieser Texte werden nie gedroppt. Leer = Bonus-Regel aus */
+    val keepBonus: StateFlow<List<String>> = _keepBonus
+    fun setKeepBonus(l: List<String>) { _keepBonus.value = l; prefs.edit().putString("keepbonus", if (l.isEmpty()) "-" else l.joinToString("|")).apply() }
     fun setKeep(l: List<String>) { _keep.value = l; prefs.edit().putString("keep", l.joinToString("|")).apply() }
 
     private val _keepIcons = MutableStateFlow<List<Pair<String, Int>>>(emptyList())
@@ -110,6 +114,7 @@ object Store {
         _uiScale.value = prefs.getFloat("uiscale", 1.3f).coerceIn(0.8f, 1.6f)
         _liveMode.value = prefs.getInt("livemode", 1)
         prefs.getString("keepicons", null)?.let { k -> _keepIcons.value = k.split("|").mapNotNull { e -> e.split(":").let { p -> if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 1) else null } } }
+        prefs.getString("keepbonus", null)?.let { k -> _keepBonus.value = if (k == "-") emptyList() else k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
         prefs.getString("keep", null)?.let { k -> _keep.value = k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
         runCatching { json.decodeFromString<Map<String, Int>>(prefs.getString("globals", "{}") ?: "{}") }
             .getOrNull()?.let { globals = HashMap(it) }

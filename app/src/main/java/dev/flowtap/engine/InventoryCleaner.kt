@@ -106,6 +106,7 @@ class InventoryCleaner(private val g: InventoryHost) {
     /** Raeumt einen Tab auf; Rueckgabe: war der letzte Platz (6/8) vorher belegt? null = abgebrochen */
     private suspend fun cleanTab(tab: Int, titleX: Float, titleY: Float): Boolean? {
         val keep = Store.keepItems.value.map { Txt.norm(it) }.filter { it.isNotEmpty() }
+        val bonus = Store.keepBonus.value.map { Txt.norm(it) }.filter { it.isNotEmpty() }
         var tx = titleX; var ty = titleY
         val W = g.width.toFloat(); val H = g.height.toFloat()
         // Reiter I..IV liegen nebeneinander (Abstand ~0,0415 W), Reiter II direkt unter dem Titel
@@ -154,11 +155,11 @@ class InventoryCleaner(private val g: InventoryHost) {
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
             val hit = (named + lines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
             // Blauer Bonus ("Chance auf EXP-Bonus / doppeltes Yang / doppelte Gegenstaende"): solche Items immer behalten
-            if (hit == null && lines.any { Txt.fuzzyHas(Txt.norm(it.first), "chanceauf") }) {
+            if (hit == null && bonus.isNotEmpty() && lines.any { l -> val t = Txt.norm(l.first); bonus.any { Txt.fuzzyHas(t, it) } }) {
                 kept++
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
-                g.log("Inventar: behalten (Bonus \"Chance auf\") \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
+                g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
                 g.tap(0.603f * W, titleY); g.pause(450)
                 continue
             }

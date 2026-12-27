@@ -731,6 +731,27 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 ))
             }
         }
+        val bonusBox = LinearLayout(svc).apply { orientation = LinearLayout.VERTICAL }
+        val bonusInput = android.widget.EditText(svc).apply {
+            hint = "Bonus-Text, z.B. Chance auf EXP"; setTextColor(Color.WHITE); setHintTextColor(0xFF9AA0A6.toInt()); textSize = sp(13f)
+            setSingleLine(true); background = round(0xFF3C4043.toInt(), dp(8)); setPadding(dp(8), dp(6), dp(8), dp(6))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        fun refreshBonus() {
+            bonusBox.removeAllViews()
+            if (Store.keepBonus.value.isEmpty()) bonusBox.addView(TextView(svc).apply { text = "(keine - Boni zaehlen nicht)"; textSize = sp(12f); setTextColor(0xFF9AA0A6.toInt()) })
+            Store.keepBonus.value.forEach { b ->
+                bonusBox.addView(row(
+                    TextView(svc).apply { text = b; textSize = sp(13f); setTextColor(0xFF8AB4F8.toInt()); setPadding(dp(6), dp(5), dp(6), dp(5)); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
+                    btn("✕") { Store.setKeepBonus(Store.keepBonus.value - b); refreshBonus() }
+                ))
+            }
+        }
+        fun addBonus(n: String) {
+            val t = n.trim()
+            if (t.isNotEmpty() && Store.keepBonus.value.none { it.equals(t, true) }) Store.setKeepBonus(Store.keepBonus.value + t)
+            refreshBonus()
+        }
         fun add(n: String) {
             val t = n.trim()
             if (t.isNotEmpty() && Store.keepItems.value.none { it.equals(t, true) }) Store.setKeep(Store.keepItems.value + t)
@@ -785,7 +806,7 @@ class Overlay(private val svc: FlowAccessibilityService) {
                 if (name.length < 3) RunLog.add("Kein Item-Popup erkannt - erst ein Item im Inventar antippen") else { add(name); RunLog.add("Behalten: $name") }
             }
         }
-        refresh()
+        refresh(); refreshBonus()
         val panel = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -793,6 +814,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(TextView(svc).apply { text = "🎒 Behalten (alles andere wird gedroppt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
             addView(items)
             addView(row(input, btn("＋") { add(input.text.toString()); input.setText("") }))
+            addView(TextView(svc).apply { text = "Boni (Item mit diesem Text im Popup bleibt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); setPadding(0, dp(8), 0, 0) })
+            addView(bonusBox)
+            addView(row(bonusInput, btn("＋") { addBonus(bonusInput.text.toString()); bonusInput.setText("") }))
             addView(picker)
             addView(row(btn("🖼 Item aus Inventar") { pickIcons() }, btn("📷 Name aus Popup") { fromPopup() }))
             addView(row(btn("Fertig") { closeKeepDialog() }))
