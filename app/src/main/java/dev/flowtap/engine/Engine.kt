@@ -425,6 +425,18 @@ class Engine(
                 post(s)
             }
             StepType.SWIPE -> {
+                if (s.text == "joy") {
+                    // Joystick in Richtung des zuletzt blockierten Metins (Variablen blkx/blky in %): Figur steht etwa bei (0,50 / 0,55)
+                    val jx = 0.130f * w; val jy = 0.727f * h
+                    var dx = (getVar("blkx") / 100f - 0.50f) * w; var dy = (getVar("blky") / 100f - 0.55f) * h
+                    val len = Math.sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+                    if (len < 20f) { dx = 0f; dy = -1f } else { dx /= len; dy /= len }
+                    val reach = 0.055f * w
+                    log("Joystick: ${(dx * 100).toInt()}/${(dy * 100).toInt()} fuer ${s.holdMs} ms")
+                    dev.swipe(jx, jy, jx + dx * reach, jy + dy * reach, s.holdMs)
+                    invalidate(); post(s)
+                    return
+                }
                 Live.ripple(s.x, s.y)
                 dev.swipe(jit(s.x * w, w), jit(s.y * h, h), jit(s.x2 * w, w), jit(s.y2 * h, h), rj(s.holdMs, root.timingJitterPct))
                 invalidate()
