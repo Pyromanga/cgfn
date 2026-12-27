@@ -71,6 +71,8 @@ object MetinDetector {
         val H = red.rows()
         red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
         red.submat((0.88f * H).toInt(), H, 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
+        // Ziel-Leiste und Meldungs-Banner oben Mitte haben ebenfalls rote Namen ("Lv. 2 Hungriger Wolf"): kein Metin-Schild
+        red.submat(0, (0.16f * H).toInt(), (0.28f * red.cols()).toInt(), (0.72f * red.cols()).toInt()).setTo(org.opencv.core.Scalar(0.0))
         val out = ArrayList<Triple<Float, Float, Float>>()
         lastBest = 0f
         // Drei Groessen (+-8 %), falls das Bild des Geraets etwas anders skaliert ist als die Beispielbilder
