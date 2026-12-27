@@ -390,6 +390,11 @@
           "note": "Versuche",
           "body": [
             {
+              "type": "CALL",
+              "text": "@M2 Chat schliessen",
+              "ms": 50
+            },
+            {
               "type": "ADD_VAR",
               "name": "versuch",
               "value": 1
@@ -527,6 +532,11 @@
               "count": 2,
               "ms": 700,
               "note": "Doppelklick auf den Metin"
+            },
+            {
+              "type": "CALL",
+              "text": "@M2 Chat schliessen",
+              "ms": 50
             },
             {
               "type": "CALL",
@@ -885,6 +895,11 @@
           "type": "CALL",
           "text": "@M2 Metin suchen",
           "ms": 200
+        },
+        {
+          "type": "CALL",
+          "text": "@M2 Chat schliessen",
+          "ms": 50
         },
         {
           "type": "LOOP",
@@ -2071,6 +2086,52 @@
                       "value": 1
                     }
                   ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "M2 Chat schliessen",
+      "module": true,
+      "description": "Ist der Chat aufgegangen (Eingabefeld 'Text eingeben' unten sichtbar), wird er mit dem X oben rechts am Chat-Fenster geschlossen. Das X liegt ueber dem Sattel-Knopf.",
+      "steps": [
+        {
+          "type": "LOOP",
+          "count": 2,
+          "body": [
+            {
+              "type": "IF",
+              "cond": {
+                "type": "TEXT",
+                "text": "eingeben",
+                "region": {
+                  "x": 0.18,
+                  "y": 0.92,
+                  "w": 0.52,
+                  "h": 0.08
+                }
+              },
+              "ms": 50,
+              "note": "Chat offen?",
+              "body": [
+                {
+                  "type": "LOG",
+                  "text": "Chat ist offen - schliessen"
+                },
+                {
+                  "type": "TAP",
+                  "x": 0.617,
+                  "y": 0.622,
+                  "ms": 600,
+                  "note": "X oben rechts am Chat (liegt ueber dem Sattel-Knopf)"
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "BREAK"
                 }
               ]
             }
