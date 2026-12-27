@@ -372,7 +372,7 @@
     {
       "name": "M2 Metin toeten",
       "module": true,
-      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter).",
+      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen.",
       "steps": [
         {
           "type": "SET_VAR",
@@ -393,6 +393,16 @@
               "type": "ADD_VAR",
               "name": "versuch",
               "value": 1
+            },
+            {
+              "type": "SET_VAR",
+              "name": "metinok",
+              "value": 0
+            },
+            {
+              "type": "SET_VAR",
+              "name": "rounds",
+              "value": 0
             },
             {
               "type": "IF",
@@ -731,6 +741,11 @@
                           "type": "CALL",
                           "text": "@M2 Ziel pruefen",
                           "ms": 100
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Ziel ist Metin",
+                          "ms": 50
                         }
                       ]
                     },
@@ -788,21 +803,40 @@
                   ]
                 },
                 {
-                  "type": "LOG",
-                  "text": "Metin tot"
-                },
-                {
-                  "type": "WAIT",
-                  "ms": 1200,
-                  "note": "Beute faellt erst kurz nach dem Tod"
-                },
-                {
-                  "type": "SET_VAR",
-                  "name": "gekillt",
-                  "value": 1
-                },
-                {
-                  "type": "BREAK"
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "metinok",
+                    "op": "==",
+                    "value": 1
+                  },
+                  "ms": 50,
+                  "note": "War es wirklich der Metin?",
+                  "body": [
+                    {
+                      "type": "LOG",
+                      "text": "Metin tot"
+                    },
+                    {
+                      "type": "WAIT",
+                      "ms": 1200,
+                      "note": "Beute faellt erst kurz nach dem Tod"
+                    },
+                    {
+                      "type": "SET_VAR",
+                      "name": "gekillt",
+                      "value": 1
+                    },
+                    {
+                      "type": "BREAK"
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "LOG",
+                      "text": "Nur ein Monster erledigt (Ziel war kein Metin) - Metin erneut angreifen"
+                    }
+                  ]
                 }
               ],
               "elseBody": [
@@ -853,20 +887,58 @@
           "ms": 200
         },
         {
-          "type": "IF",
-          "cond": {
-            "type": "VAR",
-            "varName": "blk",
-            "op": "==",
-            "value": 1
-          },
-          "ms": 100,
-          "note": "Metin unter Chat/Knopf: Kamera freistellen",
+          "type": "LOOP",
+          "count": 3,
+          "ms": 50,
+          "note": "Metin unter Chat/Knopf: freistellen und Kamera zur Ruhe kommen lassen",
           "body": [
             {
-              "type": "CALL",
-              "text": "@M2 Metin freistellen",
-              "ms": 100
+              "type": "IF",
+              "cond": {
+                "type": "GLOW",
+                "threshold": 0.0009,
+                "region": {
+                  "x": 0.08,
+                  "y": 0.2,
+                  "w": 0.84,
+                  "h": 0.55
+                },
+                "text": "Metin"
+              },
+              "ms": 50,
+              "body": [
+                {
+                  "type": "BREAK"
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "IF",
+                  "cond": {
+                    "type": "VAR",
+                    "varName": "blk",
+                    "op": "==",
+                    "value": 1
+                  },
+                  "ms": 50,
+                  "body": [
+                    {
+                      "type": "CALL",
+                      "text": "@M2 Metin freistellen",
+                      "ms": 100
+                    },
+                    {
+                      "type": "WAIT",
+                      "ms": 700
+                    }
+                  ],
+                  "elseBody": [
+                    {
+                      "type": "BREAK"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -1696,6 +1768,102 @@
         {
           "type": "WAIT",
           "ms": 400
+        }
+      ]
+    },
+    {
+      "name": "M2 Ziel ist Metin",
+      "module": true,
+      "description": "Im Kampf: steht in der Ziel-Leiste 'Metin' (auch bei kleinen Lesefehlern), wird metinok = 1. Nach 6 Kampfrunden (ca. 18 s) gilt das Ziel ebenfalls als Metin (Monster sterben viel schneller). So wird ein Monster neben dem Stein nicht fuer den Metin gehalten.",
+      "steps": [
+        {
+          "type": "ADD_VAR",
+          "name": "rounds",
+          "value": 1
+        },
+        {
+          "type": "IF",
+          "cond": {
+            "type": "VAR",
+            "varName": "rounds",
+            "op": ">=",
+            "value": 6
+          },
+          "ms": 30,
+          "body": [
+            {
+              "type": "SET_VAR",
+              "name": "metinok",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "type": "IF",
+          "cond": {
+            "type": "TEXT",
+            "text": "etin",
+            "region": {
+              "x": 0.3,
+              "y": 0.0,
+              "w": 0.4,
+              "h": 0.16
+            }
+          },
+          "ms": 50,
+          "body": [
+            {
+              "type": "SET_VAR",
+              "name": "metinok",
+              "value": 1
+            }
+          ],
+          "elseBody": [
+            {
+              "type": "IF",
+              "cond": {
+                "type": "TEXT",
+                "text": "Meti",
+                "region": {
+                  "x": 0.3,
+                  "y": 0.0,
+                  "w": 0.4,
+                  "h": 0.16
+                }
+              },
+              "ms": 50,
+              "body": [
+                {
+                  "type": "SET_VAR",
+                  "name": "metinok",
+                  "value": 1
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "IF",
+                  "cond": {
+                    "type": "TEXT",
+                    "text": "tin d",
+                    "region": {
+                      "x": 0.3,
+                      "y": 0.0,
+                      "w": 0.4,
+                      "h": 0.16
+                    }
+                  },
+                  "ms": 50,
+                  "body": [
+                    {
+                      "type": "SET_VAR",
+                      "name": "metinok",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }
