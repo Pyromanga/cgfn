@@ -93,7 +93,7 @@ object InventoryVision {
 class InventoryCleaner(private val g: InventoryHost) {
     private companion object {
         /** Items, die mehrere Felder untereinander belegen: die Felder darunter nicht noch einmal pruefen */
-        val TALL = mapOf("guisarme" to 3, "kriegssense" to 3, "neunklingen" to 3)
+        val TALL = mapOf("guisarme" to 3, "kriegssense" to 3)
     }
 
     suspend fun run() {

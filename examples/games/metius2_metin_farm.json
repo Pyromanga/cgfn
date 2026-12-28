@@ -798,6 +798,11 @@
                               "value": 2
                             }
                           ]
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Inventar voll pruefen",
+                          "ms": 30
                         }
                       ]
                     },
@@ -981,6 +986,11 @@
       "description": "Alles, was seit 'Texte merken' neu am Boden aufgetaucht ist (Yang, Items), anlaufen und schnell aufheben (6 Tipps je Fund). Max. 6. Ohne neue Texte passiert nichts. Ignoriert den eigenen Namen (Held ...), Lv-Anzeigen und Meldungen wie 'Yang 123'. Nur der Bodenbereich (unter der Bildmitte) wird beachtet, damit schwebende Schadenszahlen und Chat nicht angetippt werden.",
       "steps": [
         {
+          "type": "CALL",
+          "text": "@M2 Inventar voll pruefen",
+          "ms": 30
+        },
+        {
           "type": "TAP_NEW",
           "cond": {
             "type": "TEXT",
@@ -998,6 +1008,11 @@
           "count": 6,
           "ms": 900,
           "note": "Uebriges anlaufen und aufheben"
+        },
+        {
+          "type": "CALL",
+          "text": "@M2 Inventar voll pruefen",
+          "ms": 30
         }
       ]
     },
@@ -1993,6 +2008,65 @@
               "elseBody": [
                 {
                   "type": "BREAK"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "M2 Inventar voll pruefen",
+      "module": true,
+      "description": "Steht oben die rote Meldung 'Inventar ist voll', wird dirty auf 9 gesetzt: dann wird vor dem naechsten Hoppen auf jeden Fall aufgeraeumt (unabhaengig von cleanEvery).",
+      "steps": [
+        {
+          "type": "IF",
+          "cond": {
+            "type": "TEXT",
+            "text": "ist voll",
+            "region": {
+              "x": 0.25,
+              "y": 0.04,
+              "w": 0.5,
+              "h": 0.14
+            }
+          },
+          "ms": 30,
+          "body": [
+            {
+              "type": "SET_VAR",
+              "name": "dirty",
+              "value": 9
+            },
+            {
+              "type": "LOG",
+              "text": "Meldung 'Inventar ist voll' - wird vor dem Hoppen aufgeraeumt"
+            }
+          ],
+          "elseBody": [
+            {
+              "type": "IF",
+              "cond": {
+                "type": "TEXT",
+                "text": "Inventar ist",
+                "region": {
+                  "x": 0.25,
+                  "y": 0.04,
+                  "w": 0.5,
+                  "h": 0.14
+                }
+              },
+              "ms": 30,
+              "body": [
+                {
+                  "type": "SET_VAR",
+                  "name": "dirty",
+                  "value": 9
+                },
+                {
+                  "type": "LOG",
+                  "text": "Meldung 'Inventar ist voll' - wird vor dem Hoppen aufgeraeumt"
                 }
               ]
             }
