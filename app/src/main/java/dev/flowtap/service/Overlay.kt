@@ -807,11 +807,9 @@ class Overlay(private val svc: FlowAccessibilityService) {
             }
         }
         refresh(); refreshBonus()
-        val panel = LinearLayout(svc).apply {
+        // Liste kann laenger als der Bildschirm werden: Inhalt scrollt, Titel und "Fertig" bleiben stehen
+        val content = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = round(0xF2202124.toInt(), dp(14))
-            addView(TextView(svc).apply { text = "🎒 Behalten (alles andere wird gedroppt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
             addView(items)
             addView(row(input, btn("＋") { add(input.text.toString()); input.setText("") }))
             addView(TextView(svc).apply { text = "Boni (Item mit diesem Text im Popup bleibt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD); setPadding(0, dp(8), 0, 0) })
@@ -819,13 +817,25 @@ class Overlay(private val svc: FlowAccessibilityService) {
             addView(row(bonusInput, btn("＋") { addBonus(bonusInput.text.toString()); bonusInput.setText("") }))
             addView(picker)
             addView(row(btn("🖼 Item aus Inventar") { pickIcons() }, btn("📷 Name aus Popup") { fromPopup() }))
+        }
+        val scroll = android.widget.ScrollView(svc).apply {
+            isVerticalScrollBarEnabled = true
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(content)
+        }
+        val panel = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = round(0xF2202124.toInt(), dp(14))
+            addView(TextView(svc).apply { text = "🎒 Behalten (alles andere wird gedroppt)"; textSize = sp(13f); setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) })
+            addView(scroll)
             addView(row(btn("Fertig") { closeKeepDialog() }))
         }
         val p = WindowManager.LayoutParams(
-            minOf(dp(300), (svc.width * 0.8f).toInt()), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            minOf(dp(300), (svc.width * 0.8f).toInt()), (svc.height * 0.86f).toInt(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(30); softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(16); softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE }
         runCatching { wm.addView(panel, p); keepView = panel }
     }
 
