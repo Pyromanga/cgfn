@@ -93,7 +93,7 @@ object InventoryVision {
 class InventoryCleaner(private val g: InventoryHost) {
     private companion object {
         /** Items, die mehrere Felder untereinander belegen: die Felder darunter nicht noch einmal pruefen */
-        val TALL = mapOf("guisarme" to 3)
+        val TALL = mapOf("guisarme" to 3, "kriegssense" to 3, "neunklingen" to 3)
     }
 
     suspend fun run() {
@@ -129,6 +129,7 @@ class InventoryCleaner(private val g: InventoryHost) {
         var dropped = 0; var kept = 0
         // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
         val skipUntil = IntArray(6) { -1 }
+        val lastRow = IntArray(6) { -9 }
         var noPopup = 0
         // Ein Bild fuer das ganze Raster: Plaetze aendern sich beim Droppen nicht (nichts rutscht nach), das spart ein Bildschirmfoto je Platz
         var f0 = g.frame() ?: return null
@@ -153,6 +154,8 @@ class InventoryCleaner(private val g: InventoryHost) {
             val lines = g.lines(Region(0.25f, 0.10f, 0.50f, 0.78f))
             val fall = lines.firstOrNull { Txt.norm(it.first).contains("fallenlassen") }
             if (fall == null) {
+                // Direkt unter einem gerade bearbeiteten Item: vermutlich dessen unterer Teil (hohes Item) - nicht als Fehler zaehlen
+                if (lastRow[c] == r - 1) { g.log("Platz ${c + 1}/${r + 1}: unterer Teil eines hohen Items"); skipUntil[c] = r; lastRow[c] = r; continue }
                 g.log("Platz ${c + 1}/${r + 1}: kein Popup")
                 if (++noPopup == 3) { g.fail("Inventar: dreimal kein Popup"); g.log("Inventar: kein Popup - Aufraeumen abgebrochen"); return null }
                 // Fenster verrutscht? Titel neu suchen und das Raster-Bild neu aufnehmen
@@ -163,7 +166,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                 g.invalidate(); f0 = g.frame() ?: return null
                 continue
             }
-            noPopup = 0
+            noPopup = 0; lastRow[c] = r
             // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
             val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
             val hit = (named + lines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
@@ -176,6 +179,9 @@ class InventoryCleaner(private val g: InventoryHost) {
                     ?: (fall.second.second - 0.54f * H)
                 g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
                 g.tap(0.603f * W, titleY); g.pause(300)
+                val bn = Txt.norm(named.firstOrNull()?.first ?: "")
+                skipUntil[c] = r + ((TALL.entries.firstOrNull { bn.contains(it.key) }?.value ?: 1) - 1)
+                lastRow[c] = r
                 continue
             }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
