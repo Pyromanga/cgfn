@@ -30,7 +30,7 @@ object MetinDetector {
 
     fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
         metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->
-            val st = runCatching { stoneBelow(f, lb.first, lb.second) }.getOrNull()
+            val st = runCatching { stoneBelow(f, lb.first, lb.second, blocked) }.getOrNull()
             val px = st?.first ?: lb.first
             val py = st?.second ?: (lb.second + 0.10f * f.height)
             // Unter 0,80 nur gelten lassen, wenn darunter auch ein Stein erkannt wurde (Schild im Dunkeln/vor Gras ist schwaecher)
@@ -114,7 +114,7 @@ object MetinDetector {
     }
 
     /** Sucht unter einem Namensschild (Mittelpunkt lx,ly in Bildpixeln) den Stein: staerkster kompakter Kontrast zur Umgebung, nahe der Schildmitte. */
-    private fun stoneBelow(b: Bitmap, lx: Float, ly: Float): Pair<Float, Float>? {
+    private fun stoneBelow(b: Bitmap, lx: Float, ly: Float, blocked: (Float, Float) -> Boolean): Pair<Float, Float>? {
         Vision.ensure()
         val bw = b.width; val bh = b.height
         val x0 = (lx - 0.09f * bw).toInt().coerceAtLeast(0)
@@ -141,14 +141,33 @@ object MetinDetector {
         Imgproc.dilate(m8, m8, k)
         val cs = ArrayList<org.opencv.core.MatOfPoint>()
         Imgproc.findContours(m8, cs, Mat(), Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
-        var best: Pair<Float, Float>? = null; var bestScore = 0.0
+        var best: Pair<Float, Float>? = null; var bestScore = 0.0; var bestC: org.opencv.core.MatOfPoint? = null
         for (c in cs) {
             val bb = Imgproc.boundingRect(c)
             val a = Imgproc.contourArea(c)
             if (a < 30 || bb.width > 3.0 * bb.height) continue
             val dx = (bb.x + bb.width / 2.0) - 80.0
             val score = a * Math.exp(-(dx / 40.0) * (dx / 40.0))
-            if (score > bestScore) { bestScore = score; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.68f) / sc + y0) /* Aura reicht nach oben: etwas unter der Mitte zielen */ }
+            if (score > bestScore) { bestScore = score; bestC = c; best = Pair((bb.x + bb.width / 2f) / sc + x0, (bb.y + bb.height * 0.68f) / sc + y0) /* Aura reicht nach oben: etwas unter der Mitte zielen */ }
+        }
+        // Liegt der Zielpunkt unter Knopf/Chat/Rand, einen freien Punkt INNERHALB des Steins suchen (Stein ist gross, der Knopf deckt nur einen Teil)
+        val bc = bestC
+        if (best != null && bc != null && blocked(best.first, best.second)) {
+            val c2f = org.opencv.core.MatOfPoint2f(*bc.toArray())
+            val bb = Imgproc.boundingRect(bc)
+            var alt: Pair<Float, Float>? = null; var altD = Double.MAX_VALUE
+            val bx = (best.first - x0) * sc; val by = (best.second - y0) * sc
+            var yy = bb.y; while (yy < bb.y + bb.height) {
+                var xx = bb.x; while (xx < bb.x + bb.width) {
+                    if (Imgproc.pointPolygonTest(c2f, org.opencv.core.Point(xx.toDouble(), yy.toDouble()), false) >= 0) {
+                        val fx = xx / sc + x0; val fy = yy / sc + y0
+                        if (!blocked(fx, fy)) { val d = (xx - bx) * (xx - bx) + (yy - by) * (yy - by); if (d < altD) { altD = d; alt = Pair(fx, fy) } }
+                    }
+                    xx += 3
+                }
+                yy += 3
+            }
+            if (alt != null) best = alt
         }
         listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
         return best

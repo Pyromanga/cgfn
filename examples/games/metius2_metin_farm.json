@@ -372,7 +372,7 @@
     {
       "name": "M2 Metin toeten",
       "module": true,
-      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen. Ist die Leiste weg, der Metin aber noch zu sehen (z. B. von einer Meldung verdeckt), wird er neu angeklickt statt als tot gewertet (max. 3x). Nach ca. 45 Kampfrunden (rund 2 Minuten) wird abgebrochen, damit der Lauf nicht an einem falschen Ziel haengt.",
+      "description": "Bis zu 4 Versuche: Doppelklick auf den Metin, hinlaufen bis die Ziel-Leiste erscheint, dann Angriff halten bis sie weg ist (setzt 'gekillt' = 1). Klappt ein Versuch nicht, wird die Kamera etwas nach unten (2. Versuch) bzw. nach oben (3./4. Versuch) bewegt und es wird neu getippt. Liegt der Metin unter Joystick/Knoepfen, gilt er als nicht antippbar und die Kamera wird bewegt. Der Angriffsknopf wird nicht gedrueckt (die Figur greift am Metin von selbst an), waehrend des Kampfes wird aber schon der Aufheben-Knopf gespammt. Steht der Metin unter Chat/Knoepfen, wird die Kamera erst freigestellt. Bleibt der Doppeltipp ohne Wirkung, laeuft die Figur mit dem Joystick ein kleines Stueck weg und tippt neu. Das Ende des Kampfes gilt erst, wenn die Ziel-Leiste bei zwei Pruefungen im Abstand von 0,7 s fehlt (sonst ging es bei kurzem Ausfall der Leistenerkennung zu frueh weiter). Ein Kill zaehlt nur, wenn das Ziel in der Leiste als Metin gelesen wurde (oder der Kampf lange genug dauerte); sonst wird der Metin erneut angegriffen. Ist die Leiste weg, der Metin aber noch zu sehen (z. B. von einer Meldung verdeckt), wird er neu angeklickt statt als tot gewertet (max. 3x). Nach ca. 45 Kampfrunden (rund 2 Minuten) wird abgebrochen, damit der Lauf nicht an einem falschen Ziel haengt. Kamera-Wechsel bei Fehlversuchen: Normalstellung bzw. seitlich drehen (keine Extremneigung mehr, die das Bild in den Reittier-Rücken zoomt).",
       "steps": [
         {
           "type": "SET_VAR",
@@ -423,17 +423,12 @@
                 "value": 2
               },
               "ms": 100,
-              "note": "2. Versuch: Kamera etwas nach unten",
+              "note": "2. Versuch: Kamera in Normalstellung",
               "body": [
                 {
-                  "type": "SWIPE",
-                  "x": 0.5,
-                  "y": 0.3,
-                  "x2": 0.5,
-                  "y2": 0.42,
-                  "holdMs": 300,
-                  "ms": 400,
-                  "note": "Kamera nach unten"
+                  "type": "CALL",
+                  "text": "@M2 Kamera ausrichten",
+                  "ms": 50
                 }
               ]
             },
@@ -446,17 +441,17 @@
                 "value": 3
               },
               "ms": 100,
-              "note": "3. Versuch: Kamera nach oben",
+              "note": "3. Versuch: Kamera seitlich drehen",
               "body": [
                 {
                   "type": "SWIPE",
-                  "x": 0.5,
-                  "y": 0.45,
-                  "x2": 0.5,
-                  "y2": 0.22,
-                  "holdMs": 300,
+                  "x": 0.4,
+                  "y": 0.3,
+                  "x2": 0.58,
+                  "y2": 0.3,
+                  "holdMs": 350,
                   "ms": 400,
-                  "note": "Kamera nach oben"
+                  "note": "Kamera seitlich drehen"
                 }
               ]
             },
@@ -469,17 +464,22 @@
                 "value": 4
               },
               "ms": 100,
-              "note": "4. Versuch: Kamera weiter nach oben",
+              "note": "4. Versuch: Normalstellung und andere Seite",
               "body": [
                 {
+                  "type": "CALL",
+                  "text": "@M2 Kamera ausrichten",
+                  "ms": 50
+                },
+                {
                   "type": "SWIPE",
-                  "x": 0.5,
-                  "y": 0.45,
-                  "x2": 0.5,
-                  "y2": 0.22,
-                  "holdMs": 300,
+                  "x": 0.58,
+                  "y": 0.3,
+                  "x2": 0.38,
+                  "y2": 0.3,
+                  "holdMs": 350,
                   "ms": 400,
-                  "note": "Kamera noch weiter nach oben"
+                  "note": "Kamera andere Seite"
                 }
               ]
             },
