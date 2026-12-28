@@ -715,11 +715,11 @@ class Overlay(private val svc: FlowAccessibilityService) {
         }
         fun refresh() {
             items.removeAllViews()
-            Store.keepIcons.value.forEach { (id, rows) ->
+            Store.keepIcons.value.sortedBy { Store.iconName(it.first).lowercase() }.forEach { (id, rows) ->
                 val bmp = Store.keepIconBitmap(id)
                 items.addView(row(
                     android.widget.ImageView(svc).apply { setImageBitmap(bmp); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)); setBackgroundColor(0xFF000000.toInt()) },
-                    TextView(svc).apply { text = "  Bild"; textSize = sp(13f); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
+                    TextView(svc).apply { text = "  " + Store.iconName(id).ifBlank { "Bild (ohne Name)" }; textSize = sp(13f); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) },
                     btn("↕ $rows") { Store.setKeepRows(id, if (rows >= 3) 1 else rows + 1); refresh() },
                     btn("✕") { Store.removeKeepIcon(id); refresh() }
                 ))
@@ -785,7 +785,11 @@ class Overlay(private val svc: FlowAccessibilityService) {
                         android.widget.ImageView(svc).apply {
                             setImageBitmap(t); setBackgroundColor(0xFF000000.toInt())
                             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
-                            setOnClickListener { Store.addKeepIcon(t); picker.removeAllViews(); refresh(); RunLog.add("Item-Bild gespeichert") }
+                            setOnClickListener {
+                                val nm = input.text.toString().trim()
+                                if (nm.isEmpty()) { RunLog.add("Erst oben den Item-Namen eintragen, dann das Bild antippen"); android.widget.Toast.makeText(svc, "Erst oben den Item-Namen eintragen, dann das Bild antippen", android.widget.Toast.LENGTH_LONG).show() }
+                                else { add(nm); input.setText(""); Store.addKeepIcon(t, 1, nm); picker.removeAllViews(); refresh(); RunLog.add("Item-Bild zu \"$nm\" gespeichert") }
+                            }
                         } as View
                     }.toTypedArray()))
                 }

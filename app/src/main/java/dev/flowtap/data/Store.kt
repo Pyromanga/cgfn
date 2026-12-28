@@ -48,21 +48,36 @@ object Store {
     /** Bonus-Texte im Item-Popup (blaue Zeile): Items mit einem dieser Texte werden nie gedroppt. Leer = Bonus-Regel aus */
     val keepBonus: StateFlow<List<String>> = _keepBonus
     fun setKeepBonus(l: List<String>) { _keepBonus.value = l; prefs.edit().putString("keepbonus", if (l.isEmpty()) "-" else l.joinToString("|")).apply() }
-    fun setKeep(l: List<String>) { _keep.value = l; prefs.edit().putString("keep", l.joinToString("|")).apply() }
+    fun setKeep(l: List<String>) {
+        val removed = _keep.value.filter { o -> l.none { it.equals(o, true) } }
+        _keep.value = l; prefs.edit().putString("keep", l.joinToString("|")).apply()
+        // Bilder gehoeren zum Namen: faellt der Name weg, gehen seine Bilder mit
+        removed.forEach { removeIconsNamed(it) }
+    }
 
     private val _keepIcons = MutableStateFlow<List<Pair<String, Int>>>(emptyList())
     /** Gelernte Item-Bilder (id, Felder untereinander), die beim Aufraeumen behalten werden */
     val keepIcons: StateFlow<List<Pair<String, Int>>> = _keepIcons
     private val iconCache = HashMap<String, Bitmap>()
     private fun keepDir() = File(app.filesDir, "keep").also { it.mkdirs() }
+    private val iconNames = HashMap<String, String>()
+    private fun saveNames() = prefs.edit().putString("keepiconnames", iconNames.entries.joinToString("|") { "${it.key}=${it.value}" }).apply()
+    /** Zum Bild gehoerender Item-Name ("" = aelteres Bild ohne Namen) */
+    fun iconName(id: String): String = iconNames[id] ?: ""
+    fun removeIconsNamed(name: String) {
+        val n = dev.flowtap.engine.Txt.norm(name)
+        _keepIcons.value.filter { dev.flowtap.engine.Txt.norm(iconName(it.first)) == n && n.isNotEmpty() }.forEach { removeKeepIcon(it.first) }
+    }
     private fun saveIcons() = prefs.edit().putString("keepicons", _keepIcons.value.joinToString("|") { "${it.first}:${it.second}" }).apply()
-    fun addKeepIcon(b: Bitmap, rows: Int = 1) {
+    fun addKeepIcon(b: Bitmap, rows: Int = 1, name: String = "") {
         val id = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        if (name.isNotBlank()) { iconNames[id] = name.replace("|", " ").replace("=", " ").trim(); saveNames() }
         File(keepDir(), "$id.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         _keepIcons.value = _keepIcons.value + (id to rows); saveIcons()
     }
     fun removeKeepIcon(id: String) {
         File(keepDir(), "$id.png").delete(); iconCache.remove(id)
+        if (iconNames.remove(id) != null) saveNames()
         _keepIcons.value = _keepIcons.value.filter { it.first != id }; saveIcons()
     }
     fun setKeepRows(id: String, rows: Int) { _keepIcons.value = _keepIcons.value.map { if (it.first == id) id to rows else it }; saveIcons() }
@@ -113,6 +128,7 @@ object Store {
         _volumeStart.value = prefs.getBoolean("volstart", false)
         _uiScale.value = prefs.getFloat("uiscale", 1.3f).coerceIn(0.8f, 1.6f)
         _liveMode.value = prefs.getInt("livemode", 1)
+        prefs.getString("keepiconnames", null)?.let { k -> k.split("|").forEach { e -> e.split("=").let { p -> if (p.size == 2) iconNames[p[0]] = p[1] } } }
         prefs.getString("keepicons", null)?.let { k -> _keepIcons.value = k.split("|").mapNotNull { e -> e.split(":").let { p -> if (p.size == 2) p[0] to (p[1].toIntOrNull() ?: 1) else null } } }
         prefs.getString("keepbonus", null)?.let { k -> _keepBonus.value = if (k == "-") emptyList() else k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }
         prefs.getString("keep", null)?.let { k -> _keep.value = k.split("|").map { it.trim() }.filter { it.isNotEmpty() } }

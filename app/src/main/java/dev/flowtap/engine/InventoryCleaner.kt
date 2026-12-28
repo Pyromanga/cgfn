@@ -72,8 +72,10 @@ object InventoryVision {
     fun iconScore(a: Bitmap, b: Bitmap): Double {
         Vision.ensure()
         fun prep(x: Bitmap): Mat {
-            val top = Bitmap.createBitmap(x, 0, 0, x.width, (x.height * 0.75f).toInt().coerceAtLeast(1))
-            val sm = Bitmap.createScaledBitmap(top, 32, 32, true)
+            // Nur die Mitte des Symbols: blauer Rahmen am Rand und "+N"-Zahl unten rechts sollen den Vergleich nicht stoeren
+            val x0 = (x.width * 0.15f).toInt(); val y0 = (x.height * 0.10f).toInt()
+            val inner = Bitmap.createBitmap(x, x0, y0, (x.width * 0.70f).toInt().coerceAtLeast(1), (x.height * 0.62f).toInt().coerceAtLeast(1))
+            val sm = Bitmap.createScaledBitmap(inner, 32, 32, true)
             val m = Mat(); Utils.bitmapToMat(sm, m)
             val g = Mat(); Imgproc.cvtColor(m, g, Imgproc.COLOR_RGBA2GRAY)
             return g
@@ -193,9 +195,17 @@ class InventoryCleaner(private val g: InventoryHost) {
                 kept++
                 g.log("Inventar: behalten \"${hit.first.take(24)}\"")
                 // Bestaetigter Treffer ueber den Namen: Symbol automatisch lernen, damit der naechste dieser Art ohne Textlesen erkannt wird
-                if (hit in named && crop != null && Txt.norm(hit.first).length >= 6 && Store.keepIcons.value.size < 12) {
-                    val rows = TALL.entries.firstOrNull { Txt.norm(hit.first).contains(it.key) }?.value ?: 1
-                    Store.addKeepIcon(crop, rows); g.log("Inventar: Symbol von \"${hit.first.take(24)}\" gelernt")
+                // Bestaetigter Treffer ueber den Namen: Symbol automatisch lernen (mit dem Namen aus der Liste verknuepft), aber nicht zig Varianten anhaeufen
+                if (hit in named && crop != null && Txt.norm(hit.first).length >= 6 && Store.keepIcons.value.size < 24) {
+                    val entry = Store.keepItems.value.firstOrNull { Txt.fuzzyHas(Txt.norm(hit.first), Txt.norm(it)) }
+                    if (entry != null) {
+                        val same = Store.keepIcons.value.filter { Txt.norm(Store.iconName(it.first)) == Txt.norm(entry) }
+                        val known = same.any { ic -> Store.keepIconBitmap(ic.first)?.let { InventoryVision.iconScore(crop, it) >= 0.55 } == true }
+                        if (!known && same.size < 3) {
+                            val rows = TALL.entries.firstOrNull { Txt.norm(hit.first).contains(it.key) }?.value ?: 1
+                            Store.addKeepIcon(crop, rows, entry); g.log("Inventar: Symbol von \"$entry\" gelernt")
+                        }
+                    }
                 }
                 g.tap(0.603f * W, if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H))); g.pause(300)
                 val hn = Txt.norm(hit.first)
