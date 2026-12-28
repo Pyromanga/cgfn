@@ -161,7 +161,7 @@ object MetinDetector {
                 var xx = bb.x; while (xx < bb.x + bb.width) {
                     if (Imgproc.pointPolygonTest(c2f, org.opencv.core.Point(xx.toDouble(), yy.toDouble()), false) >= 0) {
                         val fx = xx / sc + x0; val fy = yy / sc + y0
-                        if (!blocked(fx, fy)) { val d = (xx - bx) * (xx - bx) + (yy - by) * (yy - by); if (d < altD) { altD = d; alt = Pair(fx, fy) } }
+                        if (!blocked(fx, fy)) { val d = ((xx - bx) * (xx - bx) + (yy - by) * (yy - by)).toDouble(); if (d < altD) { altD = d; alt = Pair(fx, fy) } }
                     }
                     xx += 3
                 }
