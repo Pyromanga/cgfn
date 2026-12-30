@@ -68,6 +68,20 @@ object InventoryVision {
         return n
     }
 
+    /** Mittlerer Helligkeitsunterschied zweier Bilder in einem Bereich (Bruchteile der Bildgroesse) */
+    fun gridDiff(a: Bitmap, b: Bitmap, fx0: Float, fy0: Float, fx1: Float, fy1: Float): Double {
+        val x0 = (fx0 * a.width).toInt().coerceIn(0, a.width - 1); val x1 = (fx1 * a.width).toInt().coerceIn(x0 + 1, a.width)
+        val y0 = (fy0 * a.height).toInt().coerceIn(0, a.height - 1); val y1 = (fy1 * a.height).toInt().coerceIn(y0 + 1, a.height)
+        if (b.width != a.width || b.height != a.height) return 99.0
+        var n = 0; var sum = 0.0
+        var y = y0
+        while (y < y1) { var x = x0; while (x < x1) {
+            val p = a.getPixel(x, y); val q = b.getPixel(x, y)
+            sum += (Math.abs(((p shr 16) and 255) - ((q shr 16) and 255)) + Math.abs(((p shr 8) and 255) - ((q shr 8) and 255)) + Math.abs((p and 255) - (q and 255))) / 3.0
+            n++; x += 6 }; y += 6 }
+        return if (n == 0) 0.0 else sum / n
+    }
+
     /** Aehnlichkeit zweier Item-Symbole (-1..1); obere 75 % (ohne "+N"-Zahl unten rechts) */
     fun iconScore(a: Bitmap, b: Bitmap): Double {
         Vision.ensure()
@@ -125,8 +139,19 @@ class InventoryCleaner(private val g: InventoryHost) {
         var tx = titleX; var ty = titleY
         val W = g.width.toFloat(); val H = g.height.toFloat()
         // Reiter I..IV liegen nebeneinander (Abstand ~0,0415 W), Reiter II direkt unter dem Titel
-        g.tap(tx + (-0.002f + (tab - 2) * 0.0415f) * W, ty + 0.056f * H); g.pause(500)
-        g.invalidate(); g.fail("Inventar-Diagnose Tab $tab (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)")
+        g.invalidate(); val before = g.frame()
+        g.tap(tx + (-0.002f + (tab - 2) * 0.0415f) * W, ty + 0.056f * H)
+        // Der Reiterwechsel braucht manchmal laenger als eine halbe Sekunde: warten, bis sich das Raster wirklich geaendert hat
+        // (sonst wuerde ein altes Bild des vorigen Reiters ausgewertet und die Felder waeren leer)
+        var changed = false
+        for (i in 0 until 5) {
+            g.pause(450); g.invalidate()
+            val now = g.frame()
+            if (before != null && now != null && InventoryVision.gridDiff(before, now, tx / W - 0.12f, ty / H + 0.08f, tx / W + 0.12f, ty / H + 0.80f) > 2.5) { changed = true; break }
+        }
+        g.pause(150); g.invalidate()
+        g.log(if (changed) "Inventar: Tab $tab angezeigt" else "Inventar: Tab $tab unveraendert (leer oder schon offen)")
+        g.fail("Inventar-Diagnose Tab $tab (Titel bei ${(tx / W * 100).toInt()}%/${(ty / H * 100).toInt()}%)")
         val lastFull = g.frame()?.let { InventoryVision.slotFilled(it, (tx + (-0.1013f + 5 * 0.0386f) * W) / W, (ty + (0.122f + 7 * 0.0838f) * H) / H, 0.0386f, 0.0838f) } ?: false
         var dropped = 0; var kept = 0
         // Items, die mehrere Felder untereinander belegen (Spieß = 3): die Felder darunter nicht nochmal antippen
