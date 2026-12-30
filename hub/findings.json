@@ -1,0 +1,618 @@
+[
+ {
+  "id": "G1",
+  "question": "Hat der spektrale Knob Kontroll-Autoritaet?",
+  "verdict": "KILL",
+  "detail": "max 4/10 Treffer (registriert >=5/10) | XVII Kopf",
+  "evidence": [
+   "results/g1_control_authority_results.txt",
+   "results/g1_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G2",
+  "question": "Seed-Lotto: Basis oder Spektrum?",
+  "verdict": "KILL",
+  "detail": "std(nur-Basis) ~ std(alles) | XVII Kopf",
+  "evidence": [
+   "results/g2_run.log",
+   "results/g2_seed_factorization_results.txt",
+   "results/g2_seed_factorization_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G3",
+  "question": "Antriebs-Ausrichtung der Knopf?",
+  "verdict": "KILL",
+  "detail": "std_A/std_B = 0.62..1.11 | XVII Kopf",
+  "evidence": [
+   "results/g3_alignment_knob_results.txt",
+   "results/g3_alignment_knob_table.csv",
+   "results/g3_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G4",
+  "question": "Elementweise tanh der Anker?",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "NC kollaps in 3/4 Zellen (Bias-Confound) | XVII Kopf",
+  "evidence": [
+   "results/g4_nonlinearity_anchor_results.txt",
+   "results/g4_nonlinearity_anchor_table.csv",
+   "results/g4_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G5",
+  "question": "Anker-These in f64, Instrument repariert",
+  "verdict": "PASS",
+  "detail": "std_NC bis 1e-12 (bis 1e12x Kollaps) | XVII Kopf",
+  "evidence": [
+   "results/g5_anchor_fp64_results.txt",
+   "results/g5_anchor_fp64_table.csv",
+   "results/g5_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G6",
+  "question": "Traegt der Anker-Knopf Aufgabenleistung?",
+  "verdict": "KILL",
+  "detail": "MC -40% bis -79% bei std=0 (NC) | XVII Kopf",
+  "evidence": [
+   "results/g6_run.log",
+   "results/g6_task_capacity_results.txt",
+   "results/g6_task_capacity_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G7",
+  "question": "Anker-Winkel ein kontinuierlicher Regler?",
+  "verdict": "KILL",
+  "detail": "Varianz-Kollaps nur als Kliff bei w=1 | XVII Kopf",
+  "evidence": [
+   "results/g7_correct_build_results.txt",
+   "results/g7_correct_build_table.csv",
+   "results/g7_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G8",
+  "question": "Zufalls-Anker ein Kapazitaets-Suboptimum?",
+  "verdict": "PASS",
+  "detail": "+16%/+41% MC bei halbierter Streuung | XVII Kopf",
+  "evidence": [
+   "results/g8_anchor_capacity_results.txt",
+   "results/g8_anchor_capacity_table.csv",
+   "results/g8_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G9",
+  "question": "Verteiler-Mechanismus (UNI vs CONC vs RND)?",
+  "verdict": "KILL",
+  "detail": "UNI haelt nur in s=0-Zellen; Defekte D1/D2 | Nachtrag 1",
+  "evidence": [
+   "results/g9_resource_distributor_results.txt",
+   "results/g9_resource_distributor_table.csv",
+   "results/g9_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "G10",
+  "question": "Budget-matched Verteiler?",
+  "verdict": "KILL",
+  "detail": "MC = SKALAR-Funktion des Budgets | Nachtrag 1",
+  "evidence": [
+   "results/g10_resource_v2_results.txt",
+   "results/g10_resource_v2_table.csv",
+   "results/g10_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T1",
+  "question": "Feldgesetz-Reparatur (gerahmter Jacobianer)?",
+  "verdict": "KILL",
+  "detail": "P3 alt-Fehler 0.73 vs neu 0.085 (2x, unzureichend) | Nachtrag 2",
+  "evidence": [
+   "results/t1_field_law_repair_results.txt",
+   "results/t1_field_law_repair_table.csv",
+   "results/t1_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T2",
+  "question": "Transfer-Stein",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "2 Strikes; Explorations-Signal | Nachtrag 3",
+  "evidence": [
+   "results/t2_run.log",
+   "results/t2_transfer_real_net_results.txt",
+   "results/t2_transfer_real_net_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T3",
+  "question": "Primartoere",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Sanity-Klausel selbst gemurkst (formal) | Nachtrag 4",
+  "evidence": [
+   "results/t3_run.log",
+   "results/t3_transfer_parity_results.txt",
+   "results/t3_transfer_parity_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T4/T4b",
+  "question": "Produkt-Familie",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "2 Strikes; Linie TOT | Nachtrag 5",
+  "evidence": [
+   "results/t4_run.log",
+   "results/t4_transfer_prod_results.txt",
+   "results/t4_transfer_prod_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T6",
+  "question": "Lernbarkeits-Spektrum",
+  "verdict": "KILL",
+  "detail": "Geometrie = Entkopplung | Nachtrag 6",
+  "evidence": [
+   "results/t6_budget_spectrum_results.txt",
+   "results/t6_budget_spectrum_table.csv",
+   "results/t6_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T7",
+  "question": "MC im T-Bau",
+  "verdict": "KILL",
+  "detail": "MC FLAT; G8 unberuehrt (Verdikt-Text zurueckgenommen) | Nachtrag 7",
+  "evidence": [
+   "results/t7_g8_entkopplung_results.txt",
+   "results/t7_g8_entkopplung_table.csv",
+   "results/t7_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T8/T8b",
+  "question": "G8-Knopf im Trainingslabor",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Antriebs-Verhungerung diagnostiziert | Nachtrag 8",
+  "evidence": [
+   "results/t8_g8_training_results.txt",
+   "results/t8_g8_training_table.csv",
+   "results/t8_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T9",
+  "question": "Kohaerenter Moden-Antrieb",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Sanity gerissen | Nachtrag 9",
+  "evidence": [
+   "results/t9_drive_regime_results.txt",
+   "results/t9_drive_regime_table.csv",
+   "results/t9_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T9b",
+  "question": "Richtung oder Zahl?",
+  "verdict": "KILL-C",
+  "detail": "RICHTUNG, nicht ZAHL | Nachtrag 10",
+  "evidence": [
+   "results/t9b_drive_diffusion_results.txt",
+   "results/t9b_drive_diffusion_table.csv",
+   "results/t9b_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T10",
+  "question": "Zerlegung des Antriebs",
+  "verdict": "KILL-B",
+  "detail": "Nur iid-Koordinaten-Antriebe lernen | Nachtrag 11",
+  "evidence": [
+   "results/t10_richtung_results.txt",
+   "results/t10_richtung_table.csv",
+   "results/t10_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T11",
+  "question": "Amplituden-Kontrast",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Instrument-Bug (mea culpa); Nebenbefund: Antriebs-ENERGIE eigener Knopf | Nachtrag 12",
+  "evidence": [
+   "contracts/t11.py",
+   "results/t11_kanal_struktur_results.txt",
+   "results/t11_kanal_struktur_table.csv",
+   "results/t11_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T12",
+  "question": "Energie-Kante",
+  "verdict": "PASS (P-ENERGIE)",
+  "detail": "Verhungerungs-Story war die ENERGIE (groesste Selbstkorrektur) | Nachtrag 13",
+  "evidence": [
+   "results/t12_energie_richtung_results.txt",
+   "results/t12_energie_richtung_table.csv",
+   "results/t12_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T14",
+  "question": "Mechanismus-Kette",
+  "verdict": "PASS (P-MECH)",
+  "detail": "Energie -> NL-Eintritt -> Lernbarkeit geschlossen | Nachtrag 15",
+  "evidence": [
+   "results/t14_mechanismus_results.txt",
+   "results/t14_mechanismus_table.csv",
+   "results/t14_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T15",
+  "question": "Skalierungsgesetz der Kante",
+  "verdict": "KILL-A (Rerun; Run1 UNENTSCHEIDEN Readout-Bug)",
+  "detail": "Uebergang ist RAMPE, keine Kante | Nachtraege 16/17",
+  "evidence": [
+   "contracts/t15.py",
+   "results/t15_run.log",
+   "results/t15_skalierung_results.txt",
+   "results/t15_skalierung_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T16",
+  "question": "2D-Karte H x s (erster kernel-generierter Stein)",
+  "verdict": "PASS (P-RAMPE-SHIFT-SUBH)",
+  "detail": "Rampe verschiebt sich sub-proportional zu H | Nachtrag 23",
+  "evidence": [
+   "contracts/t16.py",
+   "results/t16_2d_karte_results.txt",
+   "results/t16_2d_karte_table.csv",
+   "results/t16_measurements.json",
+   "results/t16_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T17",
+  "question": "s50-Extrapolation bei H=192",
+  "verdict": "PASS (P-SUBSQRT-EXTRAPOLATION)",
+  "detail": "s50 ~ 0.55 * H^0.41 | Nachtrag 25",
+  "evidence": [
+   "contracts/t17.py",
+   "results/t17_measurements.json",
+   "results/t17_run.log",
+   "results/t17_s50_extrapolation_results.txt",
+   "results/t17_s50_extrapolation_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T18",
+  "question": "Theory-Core-Vorhersage",
+  "verdict": "PASS formal",
+  "detail": "reines Potenz-Gesetz KNICKT (14% daneben) | Nachtrag 27",
+  "evidence": [
+   "contracts/t18.py",
+   "results/t18_core_vorhersage_results.txt",
+   "results/t18_core_vorhersage_table.csv",
+   "results/t18_measurements.json",
+   "results/t18_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T19",
+  "question": "s50(48)-Vorhersage 2.55",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Raster verfehlt; Reparatur R2 | Nachtrag 28",
+  "evidence": [
+   "contracts/t19.py",
+   "results/t19_core_vorhersage2_results.txt",
+   "results/t19_core_vorhersage2_table.csv",
+   "results/t19_measurements.json",
+   "results/t19_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T19-R2",
+  "question": "Raster-Reparatur",
+  "verdict": "KILL-A",
+  "detail": "s50(48)=1.83 < 2.05; NICHT-MONOTONIE: 12:1.30, 24:2.00, 48:1.83, 96:3.50, 192:4.675 | Nachtrag 29",
+  "evidence": [
+   "results/t19r2_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T20",
+  "question": "DM-Kovariat kausal? (Konjugation)",
+  "verdict": "UNENTSCHEIDEN",
+  "detail": "Stufen-Raster verfehlt; Doppelkollaps DM 13.21->1.4 & P(2.2) 0.75->0.05 = Schalter-Signal | Nachtrag 31",
+  "evidence": [
+   "contracts/t20.py",
+   "results/t20_dm_kovariate_results.txt",
+   "results/t20_dm_kovariate_table.csv",
+   "results/t20_measurements.json",
+   "results/t20_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T20-R2",
+  "question": "DM-Treppe (WB-Regler)",
+  "verdict": "KILL (DM-NEBENSPUR)",
+  "detail": "pfspread220=0.05 < 0.4; DM um Faktor 2.3 gedreht, nichts passiert; DM-Linie TOT | Nachtrag 32",
+  "evidence": [
+   "contracts/t20r2.py",
+   "results/t20r2_dm_treppe_results.txt",
+   "results/t20r2_dm_treppe_table.csv",
+   "results/t20r2_measurements.json",
+   "results/t20r2_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T21",
+  "question": "Delle real oder Seed-Rauschen? (100 frische Seeds)",
+  "verdict": "KEHRUNG",
+  "detail": "d183=-0.38; H24 lernt an ALLEN Rasterpunkten frueher; Delle existiert im Block 210..309 nicht; H-Trend BLOCK-EMPFINDLICH (P48(2.2) 0.75 alt vs 0.43 frisch ≈ 2.9 Sigma) | Nachtraege 33-36",
+  "evidence": [
+   "contracts/t21.py",
+   "results/t21_delle_statistik_results.txt",
+   "results/t21_delle_statistik_table.csv",
+   "results/t21_measurements.json",
+   "results/t21_repair_verdict.txt",
+   "results/t21_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T22",
+  "question": "War der alte Block ein Ausreisser? (5 neue disjunkte 20er-Bloecke; erster LLM-Vorschlag)",
+  "verdict": "PASS (ALT-AUSREISSER)",
+  "detail": "zalt=2.72 >= 2.5; Block-P 0.35/0.40/0.50/0.40/0.65; mean5=0.46 std5=0.107; B4=0.65 reproduziert den Ausreisser-Mechanismus; L5-Band 3/3 | Nachtraege 38-39",
+  "evidence": [
+   "contracts/t22.py",
+   "results/t22_block_robustheit_results.txt",
+   "results/t22_block_robustheit_table.csv",
+   "results/t22_measurements.json",
+   "results/t22_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T23",
+  "question": "Repliziert der a=1-Kollaps auf frischen Bloecken? (erster MASCHINEN-Vorschlag P4 v1.1; R5-Reparatur Pfad (b))",
+  "verdict": "PASS (SCHALTER-BESTAETIGT)",
+  "detail": "drop1=0.55 (~5.7 SE >= 0.30); P-Stufen 0.575/0.025/0.10/0.15; keine Dosis-Kurve (Plateau + Mini-Erholung); L5 Maschine 5/6 (drop124 verfehlt an duenner Quelle) | Nachtraege 40-42",
+  "evidence": [
+   "contracts/t23.py",
+   "results/t23_measurements.json",
+   "results/t23_readout_repair_results.txt",
+   "results/t23_run.log",
+   "results/t23_schalter_dosis_results.txt",
+   "results/t23_schalter_dosis_table.csv"
+  ],
+  "status": "audit: replicated (paired seeds); dose claim not supported, see hub/audit/T23.md"
+ },
+ {
+  "id": "T24",
+  "question": "Kippt JEDE 1-dim-Konjugation? (5 Achsen q_seed x 20 frische Seeds; Maschinen-Vorschlag P4 v1.2, R8-Band)",
+  "verdict": "PASS (RICHTUNGS-AGNOSTISCH)",
+  "detail": "pqmax=0.10 <= 0.15; Achsen-P_Q 0.05/0.05/0.05/0.10/0.00 (im Block-Rauschen, kein Achsen-Lotto); P(0)=0.60; L5-Band 7/7 (R8-Erstfahrt); sauberster Stein: 0 Reparaturen | Nachtraege 43-44",
+  "evidence": [
+   "contracts/t24.py",
+   "results/t24_measurements.json",
+   "results/t24_run.log",
+   "results/t24_schalter_richtung_results.txt",
+   "results/t24_schalter_richtung_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T25",
+  "question": "Ist DM ein Ordnungsparameter des Schalters? (Stufen a {0,1,4,24}; Maschinen-Vorschlag P4 v1.3, Doppelklausel dmeff)",
+  "verdict": "PASS (ORDNUNGSPARAMETER EBENE)",
+  "detail": "dmeff=11.65 (~55 SE); DM 13.06 -> 1.33-1.59 Plateau wie P-Kurve; BEYFANG: Per-Seed-Trennung NEGATIV (13.13 vs 12.97, Delta < SE); L5-Band 7/7; zweiter interventionsfreier Stein | Nachtraege 45-46",
+  "evidence": [
+   "contracts/t25.py",
+   "results/t25_measurements.json",
+   "results/t25_ordnungsparameter_results.txt",
+   "results/t25_ordnungsparameter_table.csv",
+   "results/t25_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T26",
+  "question": "Trennt eine Groesse gelernt vs gescheitert INNERHALB eines Blocks? (Maschinen-Vorschlag P4 v1.4; R5 = Emissions-Reparatur)",
+  "verdict": "KILL (INTRA-BLOCK-LOTTO)",
+  "detail": "sepmax=-1; max t=0.71 (gainmean) << 3.0 — Faktor 4 Luft; alle 5 Kandidaten tot; Per-Seed-Frage NEGATIV geschlossen; L5-Band 3/5 (Maschinen-Band zu eng) | Nachtraege 47+49",
+  "evidence": [
+   "contracts/t26.py",
+   "results/t26_measurements.json",
+   "results/t26_per_seed_ordnung_results.txt",
+   "results/t26_per_seed_ordnung_table.csv",
+   "results/t26_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T27",
+  "question": "Kippt der Schalter im GRADIENTEN-trainierten Netz? (LINIE TRAIN, erster Gradienten-Stein; R5 600->2500)",
+  "verdict": "UNENTSCHEIDEN (SANITY, 2x)",
+  "detail": "P_lernt=0.00 in ALLEN Armen inkl. Kontrolle; DM_final trennt 7.58 (~54 SE) — Struktur ueberlebt Training; R5 verbraucht | Nachtraege 48+50",
+  "evidence": [
+   "contracts/t27.py",
+   "results/t27_measurements.json",
+   "results/t27_run.log",
+   "results/t27_schalter_train_results.txt",
+   "results/t27_schalter_train_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T28",
+  "question": "Kippt die Konjugation die Lernbarkeit bei HIGH-ENTROPIE-Aufgaben? (frischer Zufalls-Lehrer je Seed, kalibrierungsfrei R2>=0.9; Hand-Registrierung N51)",
+  "verdict": "KILL (ENTROPIE-RESISTENT)",
+  "detail": "P_lernt=1.00 in ALLEN Armen (60/60); peff=-1; DM_final trennt 2.49 (~10.8 SE) aber gate-t Lernbarkeit nicht; entlastet T27-Instrument; Schalter = Aufgaben-Struktur-Phaenomen | Nachtraege 51+52",
+  "evidence": [
+   "contracts/t28.py",
+   "results/t28_measurements.json",
+   "results/t28_run.log",
+   "results/t28_zufalls_lehrer_results.txt",
+   "results/t28_zufalls_lehrer_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "W1-P1",
+  "question": "Lab-Kernel Historien-Test",
+  "verdict": "PASS",
+  "detail": "T15 exakt wiedergegeben; T11-Bug angezeigt; T15-Run1-Bug verweigert | Nachtrag 19",
+  "evidence": [
+   "results/w1_kernel_historien_test.txt",
+   "results/w1_kernel_p2_test.txt",
+   "results/w1_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "W1-P2",
+  "question": "Vollausbau D/K/N",
+  "verdict": "PASS",
+  "detail": "im ERSTEN Versuch; Architektur-Schuld eingeloest | Nachtrag 21",
+  "evidence": [
+   "results/w1_kernel_historien_test.txt",
+   "results/w1_kernel_p2_test.txt",
+   "results/w1_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T29",
+  "question": "",
+  "verdict": "UNENTSCHEIDEN (SANITY GERICHT)",
+  "detail": "SCHALTER-TASK (Gedaechtnis oder Geometrie?): MEM repliziert exakt (P(0)=0.50, P(1)=0.00, Band 2/2); RND-Arme tot auch bei a=0 (P_RND(0)=0.00, P_RND(1)=0.10) — Zufalls-Lehrer im Reservoir-Regime mit Gradienten-Readout ungelernbar. Instrument-Tod, nicht Geometrie-Befund. R5-Kandidat: Ridge-Readout fuer RND (EINE Reparatur, dann Linie tot). Knoten: dm29 unentschieden; DM bleibt Struktur-Marker (T25/T28-Lesart unangetastet).",
+  "evidence": [
+   "contracts/t29.py",
+   "results/t29_measurements.json",
+   "results/t29_run.log",
+   "results/t29_schalter_task_results.txt",
+   "results/t29_schalter_task_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T29-R5",
+  "question": "",
+  "verdict": "UNENTSCHEIDEN (SANITY GERICHT), Linie TOT",
+  "detail": "SCHALTER-RIDGE (Reparatur: Ridge-Readout + gedaechtnisfreier NOW-Task): NOW 1.00 in BEIDEN Konjugationen (40/40) — Geometrie killt gedaechtnisfreies Lernen NICHT. MEM 0.00 auch bei a=0 — Final-State-Readout zu schwach (Instrument). dm29r5=-1. Kombiniert mit T23-T25: Schalter lebt im Gedaechtnis-Anteil. Folge-Stein T30 (Fenster-Readout, N54) prueft den Readout-Verdacht.",
+  "evidence": [
+   "contracts/t29r5.py",
+   "results/t29r5_measurements.json",
+   "results/t29r5_run.log",
+   "results/t29r5_schalter_ridge_results.txt",
+   "results/t29r5_schalter_ridge_table.csv"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T30",
+  "question": "",
+  "verdict": "UNENTSCHEIDEN (SANITY GERICHT); Ridge-Linie GESCHLOSSEN",
+  "detail": "FENSTER-READOUT (Prozess statt Ergebnis): MEM auf Chance (0.5020 vs 0.4990, Differenz 0.003) — linearer Readout auf FROZENEM Reservoir ist strukturell blind fuer die nichtlineare Produkt-Aufgabe. NOW wieder 1.00/1.00 (80/80 ueber T29-R5+T30): Geometrie killt gedaechtnisfreies Lernen nie. Frage \"Gedaechtnis oder Geometrie\" mit Ridge- Instrumenten geschlossen (registriert); offen mit Gradienten-Instrument. Instrument-Diagnose: lineare Readouts sehen Gedaechtnis-Aufgaben nicht.",
+  "evidence": [
+   "contracts/t30.py",
+   "results/t30_fenster_readout_results.txt",
+   "results/t30_fenster_readout_table.csv",
+   "results/t30_measurements.json",
+   "results/t30_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T31",
+  "question": "",
+  "verdict": "GEMISCHT",
+  "detail": "VOLL-AEQUIVARIANTE ROTATION (Readout-Einwand): P_PART(1)=0.10 (Band- Treffer) vs P_FULL(1)=0.20 — in der vorab registrierten Grauzone [0.10, 0.40]. Kollaps ueberlebt volle Rotation: kein reines Teil- Rotations-Artefakt. ABER Teil-Rotation kollabiert staerker als volle: ein Teil des T23-Kollaps kommt aus der Inkonsistenz der Teil-Rotation. T23-T25-Lesart stuetzt sich kuenftig auf die FULL-Zahl. Sanity intakt (0.20 < 0.32). Washout-Caveat beruehrt GEMISCHT nicht (registriert); T31b entfaellt (nur bei PASS-IMMUN noetig).",
+  "evidence": [
+   "contracts/t31.py",
+   "results/t31_aequivariant_rotation_results.txt",
+   "results/t31_aequivariant_rotation_table.csv",
+   "results/t31_measurements.json",
+   "results/t31_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T32",
+  "question": "",
+  "verdict": "PASS (DICHTE-TRAEGER)",
+  "detail": "RUECKMELDUNGS-DICHTE BEI FIXEM HORIZONT D=20: P_SPARSE(1)=0.05 (Band- Treffer) vs P_DENSE(1)=1.00; Sanities intakt (0.75 / 1.00). Registrierte PASS-Konstellation sitzt exakt: Dichte, nicht Gedaechnis-Forderung, ist der Traeger des Schalters. Registrierte Konfundierung (Lesart N56): Dichte variiert auch die Gradienten-Signalstaerke pro Step; Signal- staerke-gematchte Kontrolle (T33-Kandidat) vor der endgueltigen Deutung.",
+  "evidence": [
+   "contracts/t32.py",
+   "results/t32_dichte_horizont_results.txt",
+   "results/t32_measurements.json",
+   "results/t32_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "T33",
+  "question": "",
+  "verdict": "PASS (DICHTE-TRAEGER, KONFUND GESCHLOSSEN)",
+  "detail": "SIGNALSTRAEKE-MATCH: P_MB(1)=1.00 — dichte Aufgabe lernt unter VOLLIGEM Signal-Match (Terme/Step 32 = sparse, Varianz gematcht, Total 600x32) trotz geringster Per-Frame-Exposition (150); P_S4X(1)=0.10 — sparse + 4x Training rettet nicht. Sanity intakt (1.00 / 0.65). Der 2x2 ueber T32+T33 vollstaendig: die Rueck- meldungs-Dichte der Aufgabe traegt den Schalter, Optimierungs- Dynamik nicht. KILL-Pfad (MB-2400) nicht eingetreten, T33b entfaellt. Offen (N57-Lesart Punkt 6): Aufgaben-INHALT variiert mit der Dichte (Produkt-Lehrer vs tanh-Lehrer); T34-Kandidat testet Dichte bei festem Inhalt. T23-Reankerzung: FULL = 0.20 ist die zitierfaehige Zahl.",
+  "evidence": [
+   "contracts/t33.py",
+   "results/t33_measurements.json",
+   "results/t33_run.log",
+   "results/t33_signalstaerke_match_results.txt"
+  ],
+  "status": "unverified (AI-generated)"
+ },
+ {
+  "id": "B1",
+  "question": "",
+  "verdict": "KILL (KEINE BASISINVARIANTE GROESSE)",
+  "detail": "BASIS-ABHAENGIGKEIT SPEKTRALER THEORIEN (Refire, Run 44200423793, Preflight OK): r_dm=0.63 | r_k1=-0.44 | r_k2=0.42 | r_k3=0.32 | r_spec=0.05 (Selbstcheck OK). Kein Kandidat erreicht |r_DM|+0.05 -> eingefrorenes KILL. Label-Nuance (N58): \"keine basisinvariante Praediktor-Groesse gefunden\", NICHT \"Basis-These gekillt\". Rest-Konfund registriert: Dosis-Antwort nicht monoton (a=0.25 haerter als a=1.0, pf=0.00), Kandidaten in a grob monoton gebaut. N58-Verdict-Eintrag im Anker ist die Referenz.",
+  "evidence": [
+   "contracts/b1.py",
+   "results/b1_basisinvariante_results.txt",
+   "results/b1_measurements.json",
+   "results/b1_run.log"
+  ],
+  "status": "unverified (AI-generated)"
+ }
+]

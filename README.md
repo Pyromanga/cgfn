@@ -50,9 +50,13 @@ python experiments/run_smoke.py --seeds 0,1,2        # schnelles Smoke-Experimen
 python experiments/scaling.py --dims 16,32,64,128    # Scaling-Frontier (neu)
 ```
 
-CI (`smoke.yml`) läuft bei jedem Push: Unit-Tests + Smoke-Experiment als Artifact.
+CI (`smoke.yml`) läuft bei Änderungen an `.trigger/smoke` oder manuell: Unit-Tests + Smoke-Experiment als Artifact.
 `scaling.yml` ist manuell/scheduled — siehe Workflow-Datei.
 
 ## Siehe auch
 
 - `ROADMAP.md` — was als nächstes ansteht.
+
+## Befunde durchsuchen
+
+`python hub/search.py schalter rotation` — siehe `hub/README.md`.

@@ -262,4 +262,4 @@ F9 ist damit der „externe Anker": Wenn Ruler-Vorhersage und gemessenes Verhalt
 
 - Result-TXTs bleiben als Referenz im Repo; neue Experimente schreiben nach `results/` (siehe `experiments/scaling.py`).
 - Jedes Experiment: argparse-Parameter + Seeds im Log, damit Runs vergleichbar bleiben.
-- CI (`smoke.yml`) sichert, dass die Bibliothek nach jedem Push noch läuft; `tests/test_f4f6.py` deckt continuous/cavity ab, `tests/test_f8f9.py` design/ruler.
+- CI (`smoke.yml`, Trigger `.trigger/smoke`) prüft, dass die Bibliothek läuft; `tests/test_f4f6.py` deckt continuous/cavity ab, `tests/test_f8f9.py` design/ruler.

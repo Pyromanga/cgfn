@@ -164,3 +164,7 @@ Praediktor-Groesse gefunden", NICHT "Basis-These gekillt". Rest-Konfund
 registriert: Dosis-Antwort nicht monoton (a=0.25 haerter als a=1.0,
 pf=0.00), Kandidaten in a grob monoton gebaut. N58-Verdict-Eintrag im
 Anker ist die Referenz.
+
+## Audit 2026-12-30 (KI, ungeprueft)
+T23: Kollaps repliziert (gepaarte Seeds), aber a in {1,4,24} ist praktisch dieselbe Zufallsrotation;
+"scharfer Bruch bei a=1" nicht gedeckt. Details: hub/audit/T23.md

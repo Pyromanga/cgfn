@@ -1,0 +1,8 @@
+a=0     mean |Q_ii|=1.000  diagonal share of W=0.794
+a=0.01  mean |Q_ii|=0.998  diagonal share of W=0.788
+a=0.03  mean |Q_ii|=0.979  diagonal share of W=0.733
+a=0.1   mean |Q_ii|=0.792  diagonal share of W=0.345
+a=0.3   mean |Q_ii|=0.317  diagonal share of W=0.049
+a=1     mean |Q_ii|=0.134  diagonal share of W=0.045
+a=4     mean |Q_ii|=0.104  diagonal share of W=0.041
+a=24    mean |Q_ii|=0.098  diagonal share of W=0.050
