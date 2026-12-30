@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 @Serializable
-data class ShopItem(val name: String, val price: Long, val priceText: String, val slot: Int)
+data class ShopItem(val name: String, val price: Long, val priceText: String, val slot: Int, val stack: Int = 1, val bonus: String = "")
 
 @Serializable
 data class Shop(
@@ -61,9 +61,9 @@ object ShopDb {
 
     fun csv(): String {
         fun q(t: String) = "\"" + t.replace("\"", "\"\"") + "\""
-        val sb = StringBuilder("Item;Preis;Besitzer;Shopname;Kanal;Slot;KarteX;KarteY;Zeit\n")
+        val sb = StringBuilder("Item;Stack;Preis;Preis pro Stueck;Boni;Besitzer;Shopname;Kanal;Slot;KarteX;KarteY;Zeit\n")
         rows().sortedWith(compareBy({ it.item.name.lowercase() }, { it.item.price })).forEach { r ->
-            sb.append(q(r.item.name)).append(';').append(r.item.price).append(';').append(q(r.shop.owner)).append(';').append(q(r.shop.title)).append(';')
+            sb.append(q(r.item.name)).append(';').append(r.item.stack).append(';').append(r.item.price).append(';').append(r.item.price / r.item.stack.coerceAtLeast(1)).append(';').append(q(r.item.bonus)).append(';').append(q(r.shop.owner)).append(';').append(q(r.shop.title)).append(';')
                 .append(q(r.shop.channel)).append(';').append(r.item.slot).append(';')
                 .append(if (r.shop.mapX >= 0) "%.3f".format(r.shop.mapX) else "").append(';').append(if (r.shop.mapY >= 0) "%.3f".format(r.shop.mapY) else "").append(';')
                 .append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.GERMANY).format(java.util.Date(r.shop.time))).append('\n')

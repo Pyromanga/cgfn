@@ -31,13 +31,13 @@ fun ShopsTab() {
     var confirmClear by remember { mutableStateOf(false) }
     val rows = remember(shops, query, byPrice) {
         val q = Txt.norm(query)
-        ShopDb.rows().filter { q.isEmpty() || Txt.norm(it.item.name).contains(q) || Txt.norm(it.shop.owner).contains(q) }
+        ShopDb.rows().filter { q.isEmpty() || Txt.norm(it.item.name).contains(q) || Txt.norm(it.item.bonus).contains(q) || Txt.norm(it.shop.owner).contains(q) }
             .let { l -> if (byPrice) l.sortedWith(compareBy({ Txt.norm(it.item.name) }, { it.item.price })) else l.sortedBy { Txt.norm(it.item.name) } }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(8.dp))
         ScreenTitle("Shops", "${shops.size} Shops, ${rows.size} Items. Gesammelt vom Shop-Scan im Markt.")
-        OutlinedTextField(query, { query = it }, label = { Text("Item oder Besitzer suchen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, { query = it }, label = { Text("Item, Bonus oder Besitzer suchen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
             Chip("Pro Item: billigster zuerst", byPrice) { byPrice = true }
             Chip("Nur nach Name", !byPrice) { byPrice = false }
@@ -59,9 +59,10 @@ fun ShopsTab() {
                 Column(Modifier.fillMaxWidth().clickable { open = r }.padding(vertical = 7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(r.item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text(fmt(r.item.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text((if (r.item.stack > 1) "${r.item.stack}x  " else "") + fmt(r.item.price), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Text("${r.shop.owner}  -  ${r.shop.title}  ${r.shop.channel}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (r.item.bonus.isNotBlank()) Text(r.item.bonus, style = MaterialTheme.typography.bodySmall)
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
             }
@@ -73,7 +74,8 @@ fun ShopsTab() {
             title = { Text(r.item.name) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Preis: ${fmt(r.item.price)} Yang  (Slot ${r.item.slot})")
+                    Text("Preis: ${fmt(r.item.price)} Yang  (Stack ${r.item.stack}, pro Stueck ${fmt(r.item.price / r.item.stack.coerceAtLeast(1))}, Slot ${r.item.slot})")
+                    if (r.item.bonus.isNotBlank()) Text("Boni: ${r.item.bonus}")
                     Text("Shop: ${r.shop.owner} - ${r.shop.title}\n${r.shop.channel}")
                     if (img != null) Image(img.asImageBitmap(), "Karte", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                     else Text("Kein Kartenbild gespeichert.")

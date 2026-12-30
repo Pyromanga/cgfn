@@ -108,6 +108,16 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
         return if (d.length in 1..12) d.toLongOrNull() else null
     }
 
+    /** Stapelgroesse: kleine Zahl unten rechts im Feld (keine Zahl = 1) */
+    private suspend fun stackOf(f: Bitmap, cx: Float, cy: Float): Int {
+        val x0 = (cx + 0.004f * W).toInt().coerceIn(0, f.width - 2); val x1 = (cx + 0.017f * W).toInt().coerceIn(x0 + 1, f.width)
+        val y0 = (cy + 0.012f * H).toInt().coerceIn(0, f.height - 2); val y1 = (cy + 0.032f * H).toInt().coerceIn(y0 + 1, f.height)
+        val crop = runCatching { Bitmap.createBitmap(f, x0, y0, x1 - x0, y1 - y0) }.getOrNull() ?: return 1
+        val big = Bitmap.createScaledBitmap(crop, crop.width * 5, crop.height * 5, true)
+        val t = runCatching { Ocr.read(big) }.getOrDefault("").filter { it.isDigit() }
+        return t.toIntOrNull()?.takeIf { it in 2..9999 } ?: 1
+    }
+
     /** Alle Items des offenen Shops lesen (5 x 8 Raster) */
     private suspend fun readItems(): List<ShopItem> {
         g.invalidate()
@@ -131,7 +141,15 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
             val value = pr?.let { price(it.first) }
                 ?: ls.firstOrNull { Regex("^[0-9][0-9., ]{2,}$").matches(it.first.trim()) }?.let { price(it.first) }
             val n = name?.first?.trim().orEmpty()
-            items += ShopItem(n.ifBlank { "?" }, value ?: 0L, pr?.first ?: "", r * 5 + c + 1)
+            // Boni: alle Textzeilen zwischen Name und Preis/Knoepfen (ohne Preis-, Ablauf- und Knopf-Zeilen)
+            val nameY = name?.second?.second ?: 0f
+            val bonus = ls.filter { l ->
+                val t = Txt.norm(l.first)
+                l.second.second > nameY + 0.02f * H && l.second.second < 0.70f * H && l !== pr &&
+                    !t.contains("verkaufspreis") && !t.contains("expires") && !t.contains("satin") && !t.contains("iptal") && !t.contains("wiki") &&
+                    !Regex("^[0-9][0-9., ]*$").matches(l.first.trim())
+            }.sortedBy { it.second.second }.joinToString(" | ") { it.first.trim() }
+            items += ShopItem(n.ifBlank { "?" }, value ?: 0L, pr?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus)
             // Popup per X schliessen (nie "Satin Al" antippen)
             g.tap(0.603f * W, name?.second?.second ?: (0.28f * H)); g.pause(250)
         }
@@ -163,62 +181,48 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
     private fun channel(ls: List<Pair<String, Pair<Float, Float>>>): String =
         ls.firstOrNull { Txt.norm(it.first).contains("kanal") }?.first?.filter { it.isDigit() }?.let { "Kanal $it" } ?: ""
 
+    /** "Aktivieren"-Knopf (erscheint, wenn man neben einem Stand steht) */
+    private suspend fun pressActivate(): Boolean {
+        g.invalidate()
+        val a = g.lines(Region(0.70f, 0.62f, 0.14f, 0.12f)).firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "aktivieren") } ?: return false
+        g.tap(a.second.first, a.second.second)
+        return true
+    }
+
     suspend fun run() {
         g.invalidate()
         val ch = channel(g.lines(Region(0.88f, 0.30f, 0.12f, 0.10f)))
         g.log("Shop-Scan startet ${if (ch.isEmpty()) "" else "($ch) "}- Maximum ${if (maxShops > 0) maxShops else "unbegrenzt"} Shops")
-        var done = 0; var dupStreak = 0; var idleWalks = 0; var fails = 0
-        val bad = ArrayList<Pair<Float, Float>>()
-        // Laufrichtung als Spirale nach aussen: Laengen 1,1,2,2,3,3 ... Schritte je 4 Richtungen
+        var done = 0; var idle = 0
+        // Wie ein Mensch: mit dem Joystick durch den Markt laufen, neben Staenden "Aktivieren" druecken, bis ein Shop aufgeht.
+        // Laufrichtung als Spirale nach aussen: Laengen 1,1,2,2,3,3 ...
         val dirs = arrayOf(0f to -1f, 1f to 0f, 0f to 1f, -1f to 0f)
-        var dirIx = 0; var legLen = 1; var legDone = 0; var legsAtLen = 0
-        suspend fun walk() {
-            val (dx, dy) = dirs[dirIx]
-            g.swipe(0.13f * W, 0.727f * H, (0.13f + dx * 0.055f) * W, 0.727f * H + dy * 0.055f * W, 2200)
-            g.pause(500)
-            if (++legDone >= legLen) { legDone = 0; dirIx = (dirIx + 1) % 4; if (++legsAtLen == 2) { legsAtLen = 0; legLen++ } }
-            bad.clear(); dupStreak = 0
-        }
+        var dirIx = 0; var legLen = 2; var legDone = 0; var legsAtLen = 0
         var pendingOpen = windowTitle() != null
         while (maxShops <= 0 || done < maxShops) {
             if (!pendingOpen) {
-                g.invalidate()
-                val f = g.frame() ?: break
-                val cands = ShopVision.blueStalls(f).filter { !blocked(it.first, it.second) && bad.none { b -> Math.abs(b.first - it.first) < 0.05f * W && Math.abs(b.second - it.second) < 0.08f * H } }
-                    .sortedBy { val dx = it.first - 0.55f * W; val dy = it.second - 0.75f * H; dx * dx + dy * dy }
-                if (cands.isEmpty() || dupStreak >= 5) {
-                    if (++idleWalks > 16) { g.log("Shop-Scan: seit 16 Schritten kein neuer Shop - Ende"); break }
-                    g.log("Shop-Scan: ${if (cands.isEmpty()) "kein freier Stand sichtbar" else "nur bekannte Staende"} - weiter laufen"); walk(); continue
-                }
-                val t = cands.first()
-                g.tap(t.first, t.second)
-                var opened = false
-                var official = false
-                for (i in 0 until 24) {
-                    g.pause(500)
+                val (dx, dy) = dirs[dirIx]
+                g.swipe(0.13f * W, 0.727f * H, (0.13f + dx * 0.055f) * W, 0.727f * H + dy * 0.055f * W, 850)
+                if (++legDone >= legLen) { legDone = 0; dirIx = (dirIx + 1) % 4; if (++legsAtLen == 2) { legsAtLen = 0; legLen++ } }
+                g.pause(250)
+                if (!pressActivate()) { if (++idle > 120) { g.log("Shop-Scan: lange kein neuer Shop - Ende"); break }; continue }
+                var opened = false; var official = false
+                for (i in 0 until 8) {
+                    g.pause(450)
                     if (officialNotice()) { official = true; break }
                     if (windowTitle() != null) { opened = true; break }
+                    if (i == 2) pressActivate()
                 }
-                if (official) {
-                    g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); bad += t
-                    if (windowTitle() != null) closeWindow()
-                    continue
-                }
-                if (!opened) {
-                    bad += t
-                    if (++fails % 4 == 0) { g.fail("Shop-Scan: Stand oeffnet nicht (${fails}x)"); walk() }
-                    continue
-                }
-                bad += t
+                if (official) { g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); if (windowTitle() != null) closeWindow(); idle++; continue }
+                if (!opened) { idle++; continue }
             }
             pendingOpen = false
-            val wt = windowTitle()
-            if (wt == null) continue
+            val wt = windowTitle() ?: continue
             val owner = wt.first.ifBlank { "?" }
             if (owner != "?" && !seen.add(owner.lowercase())) {
-                g.log("Shop \"$owner\" schon gescannt"); dupStreak++; closeWindow(); continue
+                g.log("Shop \"$owner\" schon gescannt"); idle++; closeWindow(); continue
             }
-            dupStreak = 0; idleWalks = 0; fails = 0
+            idle = 0
             val items = readItems()
             closeWindow()
             val map = if (withMap) captureMap(owner) else Triple("", -1f, -1f)
