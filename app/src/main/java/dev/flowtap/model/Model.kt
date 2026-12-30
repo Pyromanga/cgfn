@@ -75,6 +75,7 @@ enum class StepType(val label: String, val hint: String) {
     STOP("Script beenden", ""),
     COMBO("Halten + schnell tippen", "Ein Finger haelt (z.B. Angriff), ein zweiter tippt mehrfach (z.B. Aufheben) - gleichzeitig"),
     SNAP_TEXT("Texte merken", "Merkt alle Texte im Bereich (z.B. vor dem Kampf)"),
+    SHOP_SCAN("Shops scannen", "Markt: blaue Staende abklappern, Items + Preise + Kartenposition speichern (Anzahl = max. Shops, 0 = alle)"),
     INV_CLEAN("Inventar aufraeumen", "Offenes Inventar (Tab II): behaelt Items der Behalten-Liste, laesst alles andere fallen"),
     TAP_NEW("Neues antippen", "Tippt Texte, die seit \"Texte merken\" neu aufgetaucht sind (z.B. Beute), und hebt auf")
 }
@@ -215,6 +216,7 @@ fun Step.describeCore(): String = when (type) {
     StepType.STOP -> "Script beenden"
     StepType.COMBO -> (if (x >= 0f) "Halten (${pct(x)}%, ${pct(y)}%) + " else "") + "${count}x tippen (${pct(x2)}%, ${pct(y2)}%) in ${holdMs}ms"
     StepType.INV_CLEAN -> "Inventar aufraeumen (nur Behalten-Liste bleibt)"
+    StepType.SHOP_SCAN -> "Shops scannen (max ${if (count > 0) count.toString() else "alle"})" + if (text.contains("nomap")) ", ohne Karte" else ""
     StepType.SNAP_TEXT -> "Texte merken" + if (cond.region.isFull) "" else " [Bereich]"
     StepType.TAP_NEW -> "Neues antippen (max ${count}x), danach Aufheben-Knopf (${pct(x)}%, ${pct(y)}%)" + if (cond.text.isNotBlank()) ", ignoriere: ${cond.text}" else ""
 }

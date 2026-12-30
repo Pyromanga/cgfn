@@ -200,6 +200,11 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                     StepType.LOG -> TextF("Text ({variable} moeglich)", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
                     StepType.BACK, StepType.HOME -> PostDelay(s, upd)
                     StepType.BREAK, StepType.STOP, StepType.RETURN, StepType.INV_CLEAN -> Text("Keine Einstellungen.")
+                    StepType.SHOP_SCAN -> {
+                        NumField("Max. Shops (0 = alle)", s.count.toLong(), { upd(s.copy(count = it.toInt())) }, Modifier.fillMaxWidth())
+                        Text("Optionen im Textfeld: \"nomap\" = ohne Kartenbild je Shop (schneller).", style = MaterialTheme.typography.bodySmall)
+                        TextF("Optionen", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
+                    }
                 }
                 RepickSection(s) { onSave(s) }
                 TestSection(s) { onSave(s) }

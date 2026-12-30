@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.flowtap.data.Store
 
-private val tabs = listOf("Start" to "⌂", "Flows" to "☰", "Bibliothek" to "▣", "Hilfe" to "?")
+private val tabs = listOf("Start" to "⌂", "Flows" to "☰", "Shops" to "🏪", "Bibliothek" to "▣", "Hilfe" to "?")
 
 @Composable
 fun AppRoot(requestProjection: () -> Unit) {
@@ -54,9 +54,10 @@ fun AppRoot(requestProjection: () -> Unit) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when (tab) {
-                0 -> StartTab(requestProjection) { tab = 3 }
+                0 -> StartTab(requestProjection) { tab = 4 }
                 1 -> FlowsTab(onEdit = { editId = it }, onPasteAi = { pasteAi = true })
-                2 -> LibraryTab(onOpenAnalysis = { analysisId = it })
+                2 -> ShopsTab()
+                3 -> LibraryTab(onOpenAnalysis = { analysisId = it })
                 else -> HelpTab { intro = true }
             }
         }

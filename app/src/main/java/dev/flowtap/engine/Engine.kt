@@ -167,7 +167,9 @@ class Engine(
         }
     }
 
-    private val host = object : InventoryHost {
+    private val host = object : ShopHost {
+        override suspend fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long) { dev.swipe(x1, y1, x2, y2, ms); invalidate() }
+        override fun back() { dev.back() }
         override val width get() = dev.width
         override val height get() = dev.height
         override suspend fun lines(r: Region) = textLines(r)
@@ -545,6 +547,7 @@ class Engine(
                 }
             }
             StepType.INV_CLEAN -> { InventoryCleaner(host).run(); post(s) }
+            StepType.SHOP_SCAN -> { ShopScanner(host, s.count, !s.text.contains("nomap")).run(); post(s) }
             StepType.SNAP_TEXT -> {
                 invalidate()
                 snap = textLines(s.cond.region).map { norm(it.first) }
