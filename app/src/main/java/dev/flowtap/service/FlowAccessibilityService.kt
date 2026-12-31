@@ -64,6 +64,15 @@ object Runner {
             Notifier.buzz()
             Speaker.say("Start")
             var lastN = 0L
+            var lastLog = SystemClock.uptimeMillis()
+            // Waechter: bleibt das Protokoll lange stumm, wird der haengende Schritt vermerkt (Diagnose)
+            val wd = launch {
+                while (true) {
+                    delay(60_000)
+                    val quiet = (SystemClock.uptimeMillis() - lastLog) / 1000
+                    if (quiet >= 180) { val w = "WAECHTER: seit ${quiet}s keine Aktivitaet, Schritt ${currentStepId.value}: ${status.value}"; dev.flowtap.engine.RunRecorder.line(w); RunLog.add(w); lastLog = SystemClock.uptimeMillis() - 120_000 }
+                }
+            }
             try {
                 if (delayMs > 0) {
                     var left = delayMs / 1000
@@ -73,7 +82,7 @@ object Runner {
                         left--
                     }
                 }
-                Engine(d, { m -> dev.flowtap.engine.RunRecorder.line(m); RunLog.add(m) }) { id, text ->
+                Engine(d, { m -> lastLog = SystemClock.uptimeMillis(); dev.flowtap.engine.RunRecorder.line(m); RunLog.add(m) }) { id, text ->
                     currentStepId.value = id
                     status.value = text
                     val t = SystemClock.uptimeMillis()
@@ -84,6 +93,7 @@ object Runner {
             } catch (e: Throwable) {
                 RunLog.add("Fehler: ${e.message}")
             } finally {
+                wd.cancel()
                 val last = RunLog.lines.value.lastOrNull().orEmpty()
                 running.value = false
                 dev.flowtap.engine.Live.clear()
@@ -161,7 +171,7 @@ class FlowAccessibilityService : AccessibilityService(), Device {
         // Android erlaubt nur ca. 1 Screenshot pro 333 ms
         val wait = 340 - (SystemClock.uptimeMillis() - lastShot)
         if (wait > 0) delay(wait)
-        val bmp = suspendCancellableCoroutine<Bitmap?> { c ->
+        val bmp = kotlinx.coroutines.withTimeoutOrNull(6000L) { suspendCancellableCoroutine<Bitmap?> { c ->
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(r: ScreenshotResult) {
                     val hb = r.hardwareBuffer
@@ -174,18 +184,21 @@ class FlowAccessibilityService : AccessibilityService(), Device {
                     if (c.isActive) c.resume(null)
                 }
             })
-        }
+        } }
         lastShot = SystemClock.uptimeMillis()
         return bmp
     }
 
-    private suspend fun dispatch(g: GestureDescription): Boolean = suspendCancellableCoroutine { c ->
-        val ok = dispatchGesture(g, object : GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) { if (c.isActive) c.resume(true) }
-            override fun onCancelled(gestureDescription: GestureDescription?) { if (c.isActive) c.resume(false) }
-        }, null)
-        if (!ok && c.isActive) c.resume(false)
-    }
+    /** Mit Zeitlimit: kommt die Rueckmeldung des Systems nie (Lauf hing so einmal 5 Stunden), geht es nach 12 s weiter */
+    private suspend fun dispatch(g: GestureDescription): Boolean = kotlinx.coroutines.withTimeoutOrNull(12000L) {
+        suspendCancellableCoroutine<Boolean> { c ->
+            val ok = dispatchGesture(g, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) { if (c.isActive) c.resume(true) }
+                override fun onCancelled(gestureDescription: GestureDescription?) { if (c.isActive) c.resume(false) }
+            }, null)
+            if (!ok && c.isActive) c.resume(false)
+        }
+    } ?: run { dev.flowtap.engine.RunRecorder.line("Geste ohne Rueckmeldung (12 s) - weiter"); false }
 
     private suspend fun gesture(path: Path, dur: Long): Boolean =
         dispatch(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, dur.coerceAtLeast(1))).build())

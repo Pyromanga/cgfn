@@ -226,8 +226,9 @@ object Vision {
 object Ocr {
     private val rec by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    suspend fun read(bmp: Bitmap): String = rec.process(InputImage.fromBitmap(bmp, 0)).await().text
+    suspend fun read(bmp: Bitmap): String = recognize(bmp).text
 
     /** Mit Zeilen und Positionen (fuer die Screenshot-Analyse) */
-    suspend fun recognize(bmp: Bitmap): com.google.mlkit.vision.text.Text = rec.process(InputImage.fromBitmap(bmp, 0)).await()
+    suspend fun recognize(bmp: Bitmap): com.google.mlkit.vision.text.Text =
+        kotlinx.coroutines.withTimeoutOrNull(8000L) { rec.process(InputImage.fromBitmap(bmp, 0)).await() } ?: throw IllegalStateException("OCR ohne Antwort")
 }
