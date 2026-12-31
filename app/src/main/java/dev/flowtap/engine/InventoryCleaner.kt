@@ -205,7 +205,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
                 g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
-                g.tap(0.603f * W, titleY); g.pause(300)
+                ensureClosed(listOf(titleY, fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
                 val bn = Txt.norm(named.firstOrNull()?.first ?: "")
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { bn.contains(it.key) }?.value ?: 1) - 1)
                 lastRow[c] = r
@@ -213,7 +213,7 @@ class InventoryCleaner(private val g: InventoryHost) {
             }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
                 g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
-                g.tap(0.603f * W, (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H))); g.pause(300)
+                ensureClosed(listOf(named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H), fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
                 continue
             }
             if (hit != null) {
@@ -232,7 +232,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                         }
                     }
                 }
-                g.tap(0.603f * W, if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H))); g.pause(300)
+                ensureClosed(listOf(if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H)), fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
                 val hn = Txt.norm(hit.first)
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
             } else {
@@ -252,10 +252,27 @@ class InventoryCleaner(private val g: InventoryHost) {
                     if (j2 != null) g.tap(j2.second.first, j2.second.second) else g.tap(0.422f * W, 0.688f * H)
                     g.pause(550)
                 }
+                // Nach dem Droppen muss alles zu sein, sonst liest der naechste Platz das alte Popup (und "behaelt" faelschlich)
+                ensureClosed(listOf(fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
             }
         }
         g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")
         return lastFull
+    }
+
+    private suspend fun popupOpen(): Boolean {
+        g.invalidate()
+        return g.lines(Region(0.25f, 0.10f, 0.50f, 0.78f)).any { val t = Txt.norm(it.first); t.contains("fallenlassen") || t.contains("wertvoll") }
+    }
+
+    /** Item-Popup per X schliessen und mit frischem Bild pruefen; getippt wird nur, solange es noch offen ist */
+    private suspend fun ensureClosed(ys: List<Float>) {
+        g.pause(250)
+        for (y in ys) {
+            if (!popupOpen()) return
+            g.tap(0.603f * g.width, y); g.pause(350)
+        }
+        if (popupOpen()) g.fail("Inventar: Popup liess sich nicht schliessen")
     }
 
 }
