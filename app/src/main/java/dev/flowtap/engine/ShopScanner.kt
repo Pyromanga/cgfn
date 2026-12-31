@@ -229,21 +229,30 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
 
     // ---------- Karte, Position, Navigation ----------
 
+    private suspend fun mapShowing(): Boolean { g.invalidate(); return g.lines(MAPTITLE).any { Txt.fuzzyHas(Txt.norm(it.first), "metius") } }
+
     private suspend fun mapOpen(): Bitmap? {
+        if (mapShowing()) { g.invalidate(); return g.frame() }   // schon offen (M wuerde sie wieder schliessen)
         for (t in 0 until 2) {
             g.tap(0.866f * W, 0.154f * H)
             for (i in 0 until 6) {
-                g.pause(350); g.invalidate()
-                if (g.lines(MAPTITLE).any { Txt.fuzzyHas(Txt.norm(it.first), "metius") }) { g.invalidate(); return g.frame() }
+                g.pause(350)
+                if (mapShowing()) { g.invalidate(); return g.frame() }
             }
         }
         return null
     }
 
+    /** Karte schliessen: M-Knopf schaltet um (die Zurueck-Taste tut hier nichts), danach X am Kartenfenster, zuletzt Zurueck */
     private suspend fun mapClose() {
-        for (t in 0 until 3) {
-            g.back(); g.pause(450); g.invalidate()
-            if (g.lines(MAPTITLE).none { Txt.fuzzyHas(Txt.norm(it.first), "metius") }) return
+        for (t in 0 until 4) {
+            when (t % 3) {
+                0 -> g.tap(0.866f * W, 0.154f * H)
+                1 -> g.tap(0.978f * W, 0.184f * H)
+                else -> g.back()
+            }
+            g.pause(550)
+            if (!mapShowing()) return
         }
         g.fail("Shop-Scan: Karte laesst sich nicht schliessen")
     }
@@ -264,7 +273,19 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
             }
             st[gy][gx] = n > buf.size * 6 / 10
         }
-        val er = Array(gh) { gy -> BooleanArray(gw) { gx -> st[gy][gx] && gy > 0 && gx > 0 && gy < gh - 1 && gx < gw - 1 && st[gy - 1][gx] && st[gy + 1][gx] && st[gy][gx - 1] && st[gy][gx + 1] } }
+        // Gruene Punkte auf der Karte (NPCs) blockieren den Weg: Felder im Umkreis sperren
+        val green = Array(gh) { BooleanArray(gw) }
+        for (gy in 0 until gh) for (gx in 0 until gw) {
+            f.getPixels(buf, 0, CELL, x0 + gx * CELL, y0 + gy * CELL, CELL, CELL)
+            var n = 0
+            for (p in buf) { val r = (p shr 16) and 255; val gg = (p shr 8) and 255; val b = p and 255; if (gg > r + 35 && gg > b + 35 && gg > 120) n++ }
+            if (n >= 3) green[gy][gx] = true
+        }
+        val nearGreen = Array(gh) { gy -> BooleanArray(gw) { gx ->
+            var hit = false
+            for (dy in -3..3) for (dx in -3..3) { val yy = gy + dy; val xx = gx + dx; if (yy in 0 until gh && xx in 0 until gw && green[yy][xx]) hit = true }
+            hit } }
+        val er = Array(gh) { gy -> BooleanArray(gw) { gx -> st[gy][gx] && !nearGreen[gy][gx] && gy > 0 && gx > 0 && gy < gh - 1 && gx < gw - 1 && st[gy - 1][gx] && st[gy + 1][gx] && st[gy][gx - 1] && st[gy][gx + 1] } }
         val scx = ((sx - x0) / CELL).toInt().coerceIn(0, gw - 1); val scy = ((sy - y0) / CELL).toInt().coerceIn(0, gh - 1)
         var start: Pair<Int, Int>? = null
         loop@ for (rad in 0..10) for (dy in -rad..rad) for (dx in -rad..rad) {
