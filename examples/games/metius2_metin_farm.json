@@ -132,13 +132,6 @@
         },
         {
           "type": "TAP",
-          "x": 0.596,
-          "y": 0.774,
-          "ms": 1700,
-          "note": "Skill 1 wirken"
-        },
-        {
-          "type": "TAP",
           "x": 0.659,
           "y": 0.774,
           "ms": 1700,
@@ -808,7 +801,7 @@
                     },
                     {
                       "type": "WAIT",
-                      "ms": 700,
+                      "ms": 400,
                       "note": "Leiste weg? Kurz warten und nochmal pruefen"
                     },
                     {
@@ -828,7 +821,7 @@
                       "body": [
                         {
                           "type": "WAIT",
-                          "ms": 700
+                          "ms": 400
                         },
                         {
                           "type": "CALL",
@@ -949,7 +942,7 @@
                     },
                     {
                       "type": "WAIT",
-                      "ms": 1200,
+                      "ms": 700,
                       "note": "Beute faellt erst kurz nach dem Tod"
                     },
                     {
@@ -1453,6 +1446,12 @@
           "note": "Kurz warten"
         },
         {
+          "type": "SET_VAR",
+          "name": "ladewait",
+          "value": 0,
+          "note": "Zaehler fuer die Wartezeit aufs Ladebild"
+        },
+        {
           "type": "WHILE",
           "cond": {
             "type": "TEXT",
@@ -1469,6 +1468,44 @@
           "ms": 100,
           "note": "Ladebild abwarten: erst muss es erscheinen (Server braucht einen Moment)",
           "body": [
+            {
+              "type": "ADD_VAR",
+              "name": "ladewait",
+              "value": 1
+            },
+            {
+              "type": "IF",
+              "note": "Liste zu und ca. 3 s kein Ladebild: Wechsel war schon fertig",
+              "ms": 50,
+              "cond": {
+                "type": "VAR",
+                "varName": "ladewait",
+                "op": ">=",
+                "value": 6
+              },
+              "body": [
+                {
+                  "type": "IF",
+                  "ms": 50,
+                  "cond": {
+                    "type": "TEXT",
+                    "text": "Kanäle",
+                    "region": {
+                      "x": 0,
+                      "y": 0,
+                      "w": 1,
+                      "h": 1
+                    },
+                    "negate": true
+                  },
+                  "body": [
+                    {
+                      "type": "BREAK"
+                    }
+                  ]
+                }
+              ]
+            },
             {
               "type": "WAIT",
               "ms": 500
