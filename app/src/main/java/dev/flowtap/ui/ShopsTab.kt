@@ -4,6 +4,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -69,11 +71,13 @@ fun ShopsTab() {
         }
     }
     open?.let { r ->
+        val shotImg = remember(r.item.shot) { if (r.item.shot.isBlank()) null else ShopDb.mapImage(r.item.shot) }
         val img = remember(r.shop.mapFile) { if (r.shop.mapFile.isBlank()) null else ShopDb.mapImage(r.shop.mapFile) }
         AlertDialog(onDismissRequest = { open = null }, confirmButton = { TextButton(onClick = { open = null }) { Text("Schliessen") } },
             title = { Text(r.item.name) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    if (shotImg != null) Image(shotImg.asImageBitmap(), "Item", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                     Text("Preis: ${fmt(r.item.price)} Yang  (Stack ${r.item.stack}, pro Stueck ${fmt(r.item.price / r.item.stack.coerceAtLeast(1))}, Slot ${r.item.slot})")
                     if (r.item.bonus.isNotBlank()) Text("Boni: ${r.item.bonus}")
                     Text("Shop: ${r.shop.owner} - ${r.shop.title}\n${r.shop.channel}")

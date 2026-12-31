@@ -210,7 +210,18 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
                 l.second.second > nameY + 0.02f * H && l.second.second < endY - 0.005f * H && l !== standalone && goodText(l.first) &&
                     !t.contains("expires") && !t.startsWith("level")
             }.sortedBy { it.second.second }.joinToString(" | ") { it.first.trim() }
-            items += ShopItem(cleanName(name?.first?.trim().orEmpty()).ifBlank { "?" }, value ?: 0L, pr?.first ?: standalone?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus)
+            // Bild vom Popup (Name, Boni, Preis) zum Nachpruefen speichern
+            var shot = ""
+            g.frame()?.let { fr ->
+                runCatching {
+                    val px0 = (popupReg.x * fr.width).toInt(); val py0 = (popupReg.y * fr.height).toInt()
+                    val pw = (popupReg.w * fr.width).toInt().coerceAtMost(fr.width - px0); val ph = (popupReg.h * fr.height).toInt().coerceAtMost(fr.height - py0)
+                    val cr = Bitmap.createBitmap(fr, px0, py0, pw, ph)
+                    shot = "it_${System.currentTimeMillis()}_${r * 5 + c + 1}.jpg"
+                    ShopDb.saveMap(shot, Bitmap.createScaledBitmap(cr, 380, (380f * ph / pw).toInt(), true))
+                }
+            }
+            items += ShopItem(cleanName(name?.first?.trim().orEmpty()).ifBlank { "?" }, value ?: 0L, pr?.first ?: standalone?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus, shot)
             closePopup(ls, name?.second?.second)
         }
         return items

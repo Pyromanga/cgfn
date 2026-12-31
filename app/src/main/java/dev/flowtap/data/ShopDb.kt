@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 @Serializable
-data class ShopItem(val name: String, val price: Long, val priceText: String, val slot: Int, val stack: Int = 1, val bonus: String = "")
+data class ShopItem(val name: String, val price: Long, val priceText: String, val slot: Int, val stack: Int = 1, val bonus: String = "", /** Bild des Item-Popups (Dateiname), zeigt was wirklich dort steht */ val shot: String = "")
 
 @Serializable
 data class Shop(
