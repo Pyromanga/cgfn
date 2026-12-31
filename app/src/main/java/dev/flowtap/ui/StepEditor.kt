@@ -202,7 +202,7 @@ fun StepEditDialog(step: Step, onSave: (Step) -> Unit, onDismiss: () -> Unit) {
                     StepType.BREAK, StepType.STOP, StepType.RETURN, StepType.INV_CLEAN -> Text("Keine Einstellungen.")
                     StepType.SHOP_SCAN -> {
                         NumField("Max. Shops (0 = alle)", s.count.toLong(), { upd(s.copy(count = it.toInt())) }, Modifier.fillMaxWidth())
-                        Text("Optionen: w=40 h=40 (Feld in Schritten ab Start, Ost/Sued), g=3 (Bahnabstand), nomap = ohne Kartenbild.", style = MaterialTheme.typography.bodySmall)
+                        Text("Optionen: g=8 (Bahnabstand in Kartenfeldern, leer = automatisch), nomap = ohne Kartenbild je Shop.", style = MaterialTheme.typography.bodySmall)
                         TextF("Optionen", s.text, { upd(s.copy(text = it)) }, Modifier.fillMaxWidth())
                     }
                 }

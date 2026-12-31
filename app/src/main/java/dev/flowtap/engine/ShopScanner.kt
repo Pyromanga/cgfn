@@ -50,37 +50,70 @@ object ShopVision {
         var y = y0
         while (y < y1) { var x = x0; while (x < x1) {
             val p = f.getPixel(x, y); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255
-            if (r > 215 && g > 160 && b < 90 && r - b > 140) { n++; sx += x; sy += y }
+            if (r > 195 && g > 150 && b < 135 && r - b > 90 && g - b > 35) { n++; sx += x; sy += y }
             x += 2 }; y += 2 }
-        return if (n in 12..4000) ((sx / n / f.width).toFloat() to (sy / n / f.height).toFloat()) else null
+        return if (n in 6..4000) ((sx / n / f.width).toFloat() to (sy / n / f.height).toFloat()) else null
     }
 }
 
 /**
- * Shop-Scanner (Markt): findet blaue Staende, oeffnet sie, liest Besitzer, Items und Preise (Item antippen -> Popup mit "Verkaufspreis"),
- * merkt sich die Position ueber ein Bild der grossen Karte (M) und geht zum naechsten Stand. Gelbe Shops (offizielle Verkaufsmeldung) werden uebersprungen.
- * Gespeichert wird in [ShopDb].
+ * Shop-Scanner (Markt): laeuft per Joystick gezielt ueber die Marktkarte (eigene Position = goldener Pfeil auf der grossen Karte, M),
+ * drueckt neben Staenden "Aktivieren", liest Besitzer, Items, Stack, Preise und Boni und speichert alles in [ShopDb].
+ * Gelbe Shops (offizielle Verkaufsmeldung) werden uebersprungen.
  */
 class ShopScanner(private val g: ShopHost, private val maxShops: Int, private val opts: String) {
     private val withMap = !opts.contains("nomap")
     private fun opt(k: String, d: Int) = Regex("\\b$k=(\\d+)").find(opts)?.groupValues?.get(1)?.toIntOrNull() ?: d
     private val W get() = g.width.toFloat()
     private val H get() = g.height.toFloat()
-    private val titleRow = Region(0.17f, 0.11f, 0.40f, 0.10f)
     private val seen = HashSet<String>()
     private var mapShots = 0
+    private val titleRow = Region(0.17f, 0.11f, 0.40f, 0.10f)
+    private val popupReg = Region(0.36f, 0.04f, 0.285f, 0.88f)
+    private val MAPR = android.graphics.RectF(0.745f, 0.225f, 0.965f, 0.93f)
+    private val MAPTITLE = Region(0.73f, 0.16f, 0.25f, 0.08f)
+    private val CELL = 6
+    private var walk: Array<BooleanArray>? = null
+    private var gw = 0; private var gh = 0
 
-    private fun blocked(x: Float, y: Float): Boolean {
-        val fx = x / W; val fy = y / H
-        return (fx < 0.18f && fy < 0.30f) || (fx > 0.70f && fy < 0.42f) || (fx < 0.20f && fy > 0.55f) || (fx > 0.52f && fy > 0.62f) ||
-            fy > 0.86f || fx < 0.035f || fx > 0.965f || (fx in 0.17f..0.68f && fy > 0.76f)
+    // ---------- Texterkennung mit Vorfilter ----------
+
+    /** Nur helle Pixel behalten (Popup-Schrift), durchscheinender Chat dahinter ist dunkler und faellt weg; dann 2x vergroessert lesen */
+    private suspend fun binLines(r: Region, thr: Int): List<Pair<String, Pair<Float, Float>>> {
+        g.invalidate()
+        val f = g.frame() ?: return emptyList()
+        val x0 = (r.x * f.width).toInt().coerceIn(0, f.width - 2); val y0 = (r.y * f.height).toInt().coerceIn(0, f.height - 2)
+        val w = (r.w * f.width).toInt().coerceIn(1, f.width - x0); val h = (r.h * f.height).toInt().coerceIn(1, f.height - y0)
+        val px = IntArray(w * h)
+        f.getPixels(px, 0, w, x0, y0, w, h)
+        for (i in px.indices) {
+            val p = px[i]
+            val v = maxOf((p shr 16) and 255, (p shr 8) and 255, p and 255)
+            px[i] = if (v > thr) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        }
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.setPixels(px, 0, w, 0, 0, w, h)
+        val big = Bitmap.createScaledBitmap(b, w * 2, h * 2, true)
+        val res = runCatching { Ocr.recognize(big) }.getOrNull() ?: return emptyList()
+        return res.textBlocks.flatMap { it.lines }.mapNotNull { ln ->
+            val bb = ln.boundingBox ?: return@mapNotNull null
+            ln.text to Pair(x0 + bb.exactCenterX() / 2f, y0 + bb.exactCenterY() / 2f)
+        }
     }
+
+    private fun goodText(t: String): Boolean {
+        if (t.contains('@') || t.contains('$')) return false
+        val letters = t.count { it.isLetterOrDigit() }
+        return letters >= 3 && letters * 10 >= t.length * 5
+    }
+
+    // ---------- Shop-Fenster ----------
 
     /** Titelzeile des offenen Shop-Fensters (Besitzer links, "Mesaj"-Knopf, Shopname rechts) oder null */
     private suspend fun windowTitle(): Triple<String, String, Pair<Float, Float>>? {
-        g.invalidate()
-        val ls = g.lines(titleRow)
-        val mesaj = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "mesaj") } ?: return null
+        var ls = binLines(titleRow, 175)
+        var mesaj = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "mesaj") }
+        if (mesaj == null) { g.invalidate(); ls = g.lines(titleRow); mesaj = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "mesaj") } }
+        if (mesaj == null) return null
         val owner = ls.filter { it.second.first < mesaj.second.first - 0.02f * W }.sortedBy { it.second.first }.joinToString(" ") { it.first }.trim()
         val title = ls.filter { it.second.first > mesaj.second.first + 0.02f * W }.sortedBy { it.second.first }.joinToString(" ") { it.first }.trim()
         return Triple(owner, title, mesaj.second)
@@ -97,18 +130,44 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
         return true
     }
 
-    private suspend fun closeWindow() {
+    private fun isPopup(ls: List<Pair<String, Pair<Float, Float>>>) =
+        ls.any { val t = Txt.norm(it.first); t.contains("verkaufspreis") || t.contains("satin") || t.contains("iptal") || t.contains("wiki") }
+
+    /** Item-Popup schliessen: ueber "Iptal" (Abbrechen), sonst ueber das X; nie "Satin Al" */
+    private suspend fun closePopup(ls: List<Pair<String, Pair<Float, Float>>>, nameY: Float?) {
         for (i in 0 until 3) {
+            val ip = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "iptal") }
+            if (i == 0 && ip != null) g.tap(ip.second.first, ip.second.second)
+            else g.tap(0.603f * W, if (i == 2) 0.147f * H else (nameY ?: (0.28f * H)))
+            g.pause(280)
+            if (!isPopup(g.lines(popupReg))) return
+        }
+        g.fail("Shop: Item-Popup liess sich nicht schliessen")
+    }
+
+    private suspend fun closeWindow() {
+        for (i in 0 until 4) {
+            g.invalidate()
+            val pl = g.lines(popupReg)
+            if (isPopup(pl)) { closePopup(pl, null); continue }
             g.tap(0.517f * W, 0.152f * H); g.pause(450)
             if (windowTitle() == null) return
         }
         g.fail("Shop-Fenster liess sich nicht schliessen"); g.back(); g.pause(400)
     }
 
+    // ---------- Preise und Items ----------
+
+    private val THOU = Regex("\\d{1,3}(?:[.,]\\d{3})+")
     private fun price(text: String): Long? {
-        val d = text.substringAfter(':', text).filter { it.isDigit() }
-        return if (d.length in 1..12) d.toLongOrNull() else null
+        val t = text.substringAfter(':', text)
+        val m = THOU.find(t)
+        if (m != null) return m.value.filter { it.isDigit() }.toLongOrNull()
+        return Regex("\\d{1,12}").find(t)?.value?.toLongOrNull()
     }
+
+    private fun cleanName(n: String): String =
+        n.replace(Regex("\\s*[A-Z]?A{3,}.*$"), "").replace(Regex("\\s+[Xx][a-z]?$"), "").trim()
 
     /** Stapelgroesse: kleine Zahl unten rechts im Feld (keine Zahl = 1) */
     private suspend fun stackOf(f: Bitmap, cx: Float, cy: Float): Int {
@@ -132,52 +191,113 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
             var ls: List<Pair<String, Pair<Float, Float>>> = emptyList()
             var pop = false
             for (attempt in 0 until 2) {
-                g.tap(cx, cy); g.pause(if (attempt == 0) 330 else 450); g.invalidate()
-                ls = g.lines(Region(0.36f, 0.22f, 0.29f, 0.56f))
-                pop = ls.any { val t = Txt.norm(it.first); t.contains("verkaufspreis") || t.contains("satin") || t.contains("iptal") || t.contains("wiki") }
+                g.tap(cx, cy); g.pause(if (attempt == 0) 330 else 450)
+                ls = binLines(popupReg, 165)
+                pop = isPopup(ls)
                 if (pop) break
             }
             if (!pop) { if (++misses == 4) g.fail("Shop: mehrfach kein Item-Popup"); continue }
-            val name = ls.filter { it.second.second < 0.34f * H && it.second.first in 0.40f * W..0.60f * W }.minByOrNull { it.second.second }
+            // Name = oberste brauchbare Zeile im Popup (bei vielen Boni ist das Popup hoch und beginnt weit oben)
+            val name = ls.filter { it.second.second < 0.50f * H && it.second.first in 0.38f * W..0.62f * W && goodText(it.first) }.minByOrNull { it.second.second }
             val pr = ls.firstOrNull { Txt.norm(it.first).contains("verkaufspreis") }
-            val value = pr?.let { price(it.first) }
-                ?: ls.firstOrNull { Regex("^[0-9][0-9., ]{2,}$").matches(it.first.trim()) }?.let { price(it.first) }
-            val n = name?.first?.trim().orEmpty()
-            // Boni: alle Textzeilen zwischen Name und Preis/Knoepfen (ohne Preis-, Ablauf- und Knopf-Zeilen)
+            val standalone = ls.firstOrNull { Regex("^\\d{1,3}(?:[.,]\\d{3})+$").matches(it.first.trim()) }
+            val value = standalone?.let { price(it.first) } ?: pr?.let { price(it.first) }
             val nameY = name?.second?.second ?: 0f
+            val endY = ls.filter { val t = Txt.norm(it.first); t.contains("verkaufspreis") || t.contains("satin") || t.contains("iptal") || t.contains("wiki") }
+                .minOfOrNull { it.second.second } ?: (0.88f * H)
             val bonus = ls.filter { l ->
                 val t = Txt.norm(l.first)
-                l.second.second > nameY + 0.02f * H && l.second.second < 0.70f * H && l !== pr &&
-                    !t.contains("verkaufspreis") && !t.contains("expires") && !t.contains("satin") && !t.contains("iptal") && !t.contains("wiki") &&
-                    !Regex("^[0-9][0-9., ]*$").matches(l.first.trim())
+                l.second.second > nameY + 0.02f * H && l.second.second < endY - 0.005f * H && l !== standalone && goodText(l.first) &&
+                    !t.contains("expires") && !t.startsWith("level")
             }.sortedBy { it.second.second }.joinToString(" | ") { it.first.trim() }
-            items += ShopItem(n.ifBlank { "?" }, value ?: 0L, pr?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus)
-            // Popup per X schliessen (nie "Satin Al" antippen)
-            g.tap(0.603f * W, name?.second?.second ?: (0.28f * H)); g.pause(250)
+            items += ShopItem(cleanName(name?.first?.trim().orEmpty()).ifBlank { "?" }, value ?: 0L, pr?.first ?: standalone?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus)
+            closePopup(ls, name?.second?.second)
         }
         return items
     }
 
-    private suspend fun captureMap(owner: String): Triple<String, Float, Float> {
-        g.invalidate(); val before = g.frame() ?: return Triple("", -1f, -1f)
-        g.tap(0.866f * W, 0.154f * H); g.pause(1000); g.invalidate()
-        val now = g.frame()
-        var file = ""; var mx = -1f; var my = -1f
-        if (now != null && InventoryVision.gridDiff(before, now, 0.15f, 0.12f, 0.85f, 0.85f) > 5.0) {
-            val sm = Bitmap.createScaledBitmap(now, 900, (900f * now.height / now.width).toInt(), true)
-            file = "map_${System.currentTimeMillis()}.jpg"; ShopDb.saveMap(file, sm)
-            val p = ShopVision.goldCenter(now, android.graphics.RectF(0.08f, 0.10f, 0.92f, 0.92f))
-            if (p != null) { mx = p.first; my = p.second }
-            if (mapShots++ == 0) g.fail("Shop-Diagnose: grosse Karte (Position ${if (p != null) "%.2f/%.2f".format(p.first, p.second) else "nicht erkannt"})")
-            g.tap(0.866f * W, 0.154f * H); g.pause(700); g.invalidate()
-            val after = g.frame()
-            if (after != null && InventoryVision.gridDiff(before, after, 0.15f, 0.12f, 0.85f, 0.85f) > 5.0) {
-                g.log("Karte nicht zu: Zurueck-Taste"); g.back(); g.pause(600)
-                g.invalidate(); val a2 = g.frame()
-                if (a2 != null && InventoryVision.gridDiff(before, a2, 0.15f, 0.12f, 0.85f, 0.85f) > 5.0) g.fail("Shop-Scan: Karte laesst sich nicht schliessen")
+    // ---------- Karte, Position, Navigation ----------
+
+    private suspend fun mapOpen(): Bitmap? {
+        for (t in 0 until 2) {
+            g.tap(0.866f * W, 0.154f * H)
+            for (i in 0 until 6) {
+                g.pause(350); g.invalidate()
+                if (g.lines(MAPTITLE).any { Txt.fuzzyHas(Txt.norm(it.first), "metius") }) { g.invalidate(); return g.frame() }
             }
-        } else g.log("Karte ($owner): nicht geoeffnet")
-        return Triple(file, mx, my)
+        }
+        return null
+    }
+
+    private suspend fun mapClose() {
+        for (t in 0 until 3) {
+            g.back(); g.pause(450); g.invalidate()
+            if (g.lines(MAPTITLE).none { Txt.fuzzyHas(Txt.norm(it.first), "metius") }) return
+        }
+        g.fail("Shop-Scan: Karte laesst sich nicht schliessen")
+    }
+
+    /** Begehbare Flaeche aus dem Kartenbild (Steinboden) - nur der zusammenhaengende Teil um die Spielerposition */
+    private fun buildWalk(f: Bitmap, sx: Float, sy: Float) {
+        val x0 = (MAPR.left * f.width).toInt(); val y0 = (MAPR.top * f.height).toInt()
+        gw = ((MAPR.right - MAPR.left) * f.width / CELL).toInt(); gh = ((MAPR.bottom - MAPR.top) * f.height / CELL).toInt()
+        val st = Array(gh) { BooleanArray(gw) }
+        val buf = IntArray(CELL * CELL)
+        for (gy in 0 until gh) for (gx in 0 until gw) {
+            f.getPixels(buf, 0, CELL, x0 + gx * CELL, y0 + gy * CELL, CELL, CELL)
+            var n = 0
+            for (p in buf) {
+                val r = (p shr 16) and 255; val gg = (p shr 8) and 255; val b = p and 255
+                val mx = maxOf(r, gg, b); val mn = minOf(r, gg, b)
+                if (mx - mn < 38 && mx in 95..172) n++
+            }
+            st[gy][gx] = n > buf.size * 6 / 10
+        }
+        val er = Array(gh) { gy -> BooleanArray(gw) { gx -> st[gy][gx] && gy > 0 && gx > 0 && gy < gh - 1 && gx < gw - 1 && st[gy - 1][gx] && st[gy + 1][gx] && st[gy][gx - 1] && st[gy][gx + 1] } }
+        val scx = ((sx - x0) / CELL).toInt().coerceIn(0, gw - 1); val scy = ((sy - y0) / CELL).toInt().coerceIn(0, gh - 1)
+        var start: Pair<Int, Int>? = null
+        loop@ for (rad in 0..10) for (dy in -rad..rad) for (dx in -rad..rad) {
+            val x = scx + dx; val y = scy + dy
+            if (x in 0 until gw && y in 0 until gh && er[y][x]) { start = x to y; break@loop }
+        }
+        val comp = Array(gh) { BooleanArray(gw) }
+        if (start != null) {
+            val q = ArrayDeque<Pair<Int, Int>>(); q.add(start); comp[start.second][start.first] = true
+            while (q.isNotEmpty()) {
+                val (x, y) = q.removeFirst()
+                for ((ax, ay) in arrayOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                    val nx = x + ax; val ny = y + ay
+                    if (nx in 0 until gw && ny in 0 until gh && er[ny][nx] && !comp[ny][nx]) { comp[ny][nx] = true; q.add(nx to ny) }
+                }
+            }
+        }
+        walk = comp
+        g.log("Karte: begehbare Flaeche ${comp.sumOf { r -> r.count { it } }} Felder")
+    }
+
+    private class MapRead(val px: Float, val py: Float, val file: String)
+
+    /** Position per Karte lesen (optional Kartenbild mit Markierung speichern) */
+    private suspend fun readMap(save: Boolean): MapRead? {
+        val f = mapOpen() ?: run { g.log("Karte liess sich nicht oeffnen"); return null }
+        val a = ShopVision.goldCenter(f, MAPR)
+        if (mapShots++ == 0) g.fail("Shop-Diagnose: Karte (Position ${if (a != null) "%.2f/%.2f".format(a.first, a.second) else "nicht erkannt"})")
+        if (walk == null && a != null) buildWalk(f, a.first * f.width, a.second * f.height)
+        var file = ""
+        if (save) {
+            val cx0 = (0.73f * f.width).toInt(); val cy0 = (0.17f * f.height).toInt()
+            val cw = (0.24f * f.width).toInt().coerceAtMost(f.width - cx0); val ch = (0.78f * f.height).toInt().coerceAtMost(f.height - cy0)
+            val bmp = Bitmap.createBitmap(f, cx0, cy0, cw, ch).copy(Bitmap.Config.ARGB_8888, true)
+            if (a != null) {
+                val cv = android.graphics.Canvas(bmp)
+                val p = android.graphics.Paint().apply { color = android.graphics.Color.RED; style = android.graphics.Paint.Style.STROKE; strokeWidth = 5f; isAntiAlias = true }
+                cv.drawCircle(a.first * f.width - cx0, a.second * f.height - cy0, 26f, p)
+            }
+            file = "map_${System.currentTimeMillis()}.jpg"
+            ShopDb.saveMap(file, Bitmap.createScaledBitmap(bmp, 600, (600f * bmp.height / bmp.width).toInt(), true))
+        }
+        mapClose()
+        return if (a == null) null else MapRead(a.first * f.width, a.second * f.height, file)
     }
 
     private fun channel(ls: List<Pair<String, Pair<Float, Float>>>): String =
@@ -191,38 +311,107 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
         return true
     }
 
+    /** Waypoints (Kartenpixel) fuer den Rasterlauf in Bahnen ueber die begehbare Flaeche, Start bei der naechsten Kante */
+    private fun waypoints(startY: Float, rowGap: Int): List<Pair<Float, Float>> {
+        val wk = walk ?: return emptyList()
+        val x0 = MAPR.left * W; val y0 = MAPR.top * H
+        var minY = gh; var maxY = -1
+        for (y in 0 until gh) if (wk[y].any { it }) { if (y < minY) minY = y; if (y > maxY) maxY = y }
+        if (maxY < 0) return emptyList()
+        val rows = (minY + 1..maxY - 1 step rowGap).toMutableList()
+        val sy = ((startY - y0) / CELL)
+        if (kotlin.math.abs(sy - maxY) < kotlin.math.abs(sy - minY)) rows.reverse()
+        val out = ArrayList<Pair<Float, Float>>()
+        var asc = true
+        for (y in rows) {
+            val runs = ArrayList<IntRange>()
+            var x = 0
+            while (x < gw) {
+                if (wk[y][x]) {
+                    var e = x; var gap = 0; var last = x
+                    while (e < gw && gap <= 2) { if (wk[y][e]) { last = e; gap = 0 } else gap++; e++ }
+                    if (last - x >= 3) runs += x..last
+                    x = last + 1
+                } else x++
+            }
+            val ordered = if (asc) runs else runs.reversed()
+            for (r in ordered) {
+                val a = r.first + 1; val b = r.last - 1
+                val (p, q) = if (asc) a to b else b to a
+                out += (x0 + (p + 0.5f) * CELL) to (y0 + (y + 0.5f) * CELL)
+                out += (x0 + (q + 0.5f) * CELL) to (y0 + (y + 0.5f) * CELL)
+            }
+            asc = !asc
+        }
+        return out
+    }
+
     suspend fun run() {
         g.invalidate()
         val ch = channel(g.lines(Region(0.88f, 0.30f, 0.12f, 0.10f)))
         g.log("Shop-Scan startet ${if (ch.isEmpty()) "" else "($ch) "}- Maximum ${if (maxShops > 0) maxShops else "unbegrenzt"} Shops")
         var done = 0
-        // Wie ein Mensch: mit dem Joystick durch den Markt laufen, neben Staenden "Aktivieren" druecken, bis ein Shop aufgeht.
-        // Gezielt in Bahnen (Rasterlauf) ueber ein Feld von w x h Schritten, Bahnabstand g; der Scanner fuehrt dabei eigene Koordinaten
-        // (Schritte ab Startpunkt) und speichert sie zu jedem Shop.
-        val fw = opt("w", 40); val fh = opt("h", 40); val gap = opt("g", 3)
-        var px = 0; var py = 0
-        var dx = 1; var dy = 0          // aktuelle Richtung
-        var rowSteps = 0; var downLeft = 0
         var pendingOpen = windowTitle() != null
+        // Startposition und Kalibrierung: ein paar Schritte nach "oben" laufen und die Verschiebung auf der Karte messen
+        var pos = readMap(false)?.let { it.px to it.py }
+        if (pos == null) { g.log("Shop-Scan: Position auf der Karte nicht lesbar - Abbruch"); g.fail("Shop-Scan: Pfeil auf der Karte nicht gefunden"); return }
+        var phi = 0.0; var dpx = 40.0
+        suspend fun stepScreen(sx: Double, sy: Double, ms: Long) =
+            g.swipe(0.13f * W, 0.727f * H, (0.13f + sx * 0.055f).toFloat() * W, (0.727f * H + sy * 0.055f * W).toFloat(), ms)
+        for (attempt in 0 until 3) {
+            stepScreen(0.0, -1.0, 1000); g.pause(200); stepScreen(0.0, -1.0, 1000); g.pause(300)
+            val np = readMap(false)?.let { it.px to it.py } ?: continue
+            val mx = (np.first - pos!!.first).toDouble(); val my = (np.second - pos.second).toDouble()
+            val len = Math.hypot(mx, my)
+            if (len > 6) { phi = Math.atan2(my, mx) + Math.PI / 2; dpx = len / 2; pos = np; break }
+            pos = np
+        }
+        g.log("Kalibrierung: Schritt ca. ${dpx.toInt()} px auf der Karte, Drehung ${(phi * 180 / Math.PI).toInt()} Grad")
+        val gap = maxOf(3, (opt("g", 0).takeIf { it > 0 } ?: ((dpx * 2.2) / CELL).toInt()))
+        val wps = waypoints(pos!!.second, gap)
+        g.log("Rasterlauf: ${wps.size} Wegpunkte, Bahnabstand $gap Felder")
+        if (wps.isEmpty()) { g.fail("Shop-Scan: keine begehbare Flaeche erkannt"); return }
+        var wpI = 0; var sinceRead = 0; var stuck = 0
+        var lastSigma = 0.0; var lastPos = pos!!
+        val K = 3
+        fun adapt(np: Pair<Float, Float>, steps: Int) {
+            val mx = (np.first - lastPos.first).toDouble(); val my = (np.second - lastPos.second).toDouble()
+            val len = Math.hypot(mx, my)
+            if (steps > 0 && len > 0.4 * dpx * steps) {
+                val pm = Math.atan2(my, mx) - lastSigma
+                phi = Math.atan2(0.5 * Math.sin(phi) + 0.5 * Math.sin(pm), 0.5 * Math.cos(phi) + 0.5 * Math.cos(pm))
+                dpx = 0.7 * dpx + 0.3 * len / steps
+                stuck = 0
+            } else if (steps > 0 && len < 0.25 * dpx * steps) stuck++
+            lastPos = np
+        }
         var finished = false
         while ((maxShops <= 0 || done < maxShops) && !finished) {
             if (!pendingOpen) {
-                // naechster Schritt im Rasterlauf: entlang der Bahn, am Ende gap Schritte nach Sueden, dann Richtung umkehren
-                if (downLeft > 0) { dx = 0; dy = 1; downLeft-- ; if (downLeft == 0) { dx = if (rowSteps > 0 && px >= fw) -1 else 1; dy = 0; rowSteps = 0 } }
-                else if ((dx > 0 && px >= fw) || (dx < 0 && px <= 0)) { if (py + gap > fh) { finished = true; break }; downLeft = gap; continue }
-                g.swipe(0.13f * W, 0.727f * H, (0.13f + dx * 0.055f) * W, 0.727f * H + dy * 0.055f * W, 850)
-                px += dx; py += dy; if (dy == 0) rowSteps++
+                // Ziel-Wegpunkt waehlen und per Joystick in diese Richtung gehen
+                while (wpI < wps.size && Math.hypot((wps[wpI].first - lastPos.first).toDouble(), (wps[wpI].second - lastPos.second).toDouble()) < maxOf(1.6 * dpx, 12.0)) wpI++
+                if (wpI >= wps.size) { finished = true; break }
+                if (stuck >= 2) { g.log("Wegpunkt $wpI/${wps.size} nicht erreichbar - naechster"); wpI++; stuck = 0; continue }
+                val wp = wps[wpI]
+                val alpha = Math.atan2((wp.second - lastPos.second).toDouble(), (wp.first - lastPos.first).toDouble())
+                lastSigma = alpha - phi
+                stepScreen(Math.cos(lastSigma), Math.sin(lastSigma), 850)
+                sinceRead++
                 g.pause(250)
-                if (!pressActivate()) { continue }
                 var opened = false; var official = false
-                for (i in 0 until 8) {
-                    g.pause(450)
-                    if (officialNotice()) { official = true; break }
-                    if (windowTitle() != null) { opened = true; break }
-                    if (i == 2) pressActivate()
+                if (pressActivate()) {
+                    for (i in 0 until 8) {
+                        g.pause(450)
+                        if (officialNotice()) { official = true; break }
+                        if (windowTitle() != null) { opened = true; break }
+                        if (i == 2) pressActivate()
+                    }
                 }
-                if (official) { g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); if (windowTitle() != null) closeWindow(); continue }
-                if (!opened) continue
+                if (official) { g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); if (windowTitle() != null) closeWindow() }
+                if (!opened) {
+                    if (sinceRead >= K) { readMap(false)?.let { adapt(it.px to it.py, sinceRead) }; sinceRead = 0 }
+                    continue
+                }
             }
             pendingOpen = false
             val wt = windowTitle() ?: continue
@@ -232,12 +421,16 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
             }
             val items = readItems()
             closeWindow()
-            val map = if (withMap) captureMap(owner) else Triple("", -1f, -1f)
-            ShopDb.put(Shop(owner, wt.second, ch, System.currentTimeMillis(), map.first, map.second, map.third, px, py, items))
+            val mr = readMap(withMap)
+            if (mr != null) { adapt(mr.px to mr.py, sinceRead); sinceRead = 0 }
+            val rx = if (mr != null) ((mr.px / W - MAPR.left) / (MAPR.right - MAPR.left)) else -1f
+            val ry = if (mr != null) ((mr.py / H - MAPR.top) / (MAPR.bottom - MAPR.top)) else -1f
+            ShopDb.put(Shop(owner, wt.second, ch, System.currentTimeMillis(), mr?.file.orEmpty(), rx, ry,
+                if (mr != null) ((mr.px - MAPR.left * W) / CELL).toInt() else -9999, if (mr != null) ((mr.py - MAPR.top * H) / CELL).toInt() else -9999, items))
             done++
-            g.log("Shop $done: \"$owner\" (${wt.second}) bei $px/$py - ${items.size} Items")
+            g.log("Shop $done: \"$owner\" (${wt.second}) bei ${"%.2f".format(rx)}/${"%.2f".format(ry)} - ${items.size} Items")
         }
-        if (finished) g.log("Shop-Scan: Feld ${fw}x$fh abgelaufen")
+        if (finished) g.log("Shop-Scan: Rasterlauf abgeschlossen")
         g.log("Shop-Scan fertig: $done neue Shops, insgesamt ${ShopDb.shops.value.size} gespeichert")
     }
 }
