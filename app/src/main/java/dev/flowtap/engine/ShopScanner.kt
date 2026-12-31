@@ -61,7 +61,9 @@ object ShopVision {
  * merkt sich die Position ueber ein Bild der grossen Karte (M) und geht zum naechsten Stand. Gelbe Shops (offizielle Verkaufsmeldung) werden uebersprungen.
  * Gespeichert wird in [ShopDb].
  */
-class ShopScanner(private val g: ShopHost, private val maxShops: Int, private val withMap: Boolean) {
+class ShopScanner(private val g: ShopHost, private val maxShops: Int, private val opts: String) {
+    private val withMap = !opts.contains("nomap")
+    private fun opt(k: String, d: Int) = Regex("\\b$k=(\\d+)").find(opts)?.groupValues?.get(1)?.toIntOrNull() ?: d
     private val W get() = g.width.toFloat()
     private val H get() = g.height.toFloat()
     private val titleRow = Region(0.17f, 0.11f, 0.40f, 0.10f)
@@ -193,19 +195,25 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
         g.invalidate()
         val ch = channel(g.lines(Region(0.88f, 0.30f, 0.12f, 0.10f)))
         g.log("Shop-Scan startet ${if (ch.isEmpty()) "" else "($ch) "}- Maximum ${if (maxShops > 0) maxShops else "unbegrenzt"} Shops")
-        var done = 0; var idle = 0
+        var done = 0
         // Wie ein Mensch: mit dem Joystick durch den Markt laufen, neben Staenden "Aktivieren" druecken, bis ein Shop aufgeht.
-        // Laufrichtung als Spirale nach aussen: Laengen 1,1,2,2,3,3 ...
-        val dirs = arrayOf(0f to -1f, 1f to 0f, 0f to 1f, -1f to 0f)
-        var dirIx = 0; var legLen = 2; var legDone = 0; var legsAtLen = 0
+        // Gezielt in Bahnen (Rasterlauf) ueber ein Feld von w x h Schritten, Bahnabstand g; der Scanner fuehrt dabei eigene Koordinaten
+        // (Schritte ab Startpunkt) und speichert sie zu jedem Shop.
+        val fw = opt("w", 40); val fh = opt("h", 40); val gap = opt("g", 3)
+        var px = 0; var py = 0
+        var dx = 1; var dy = 0          // aktuelle Richtung
+        var rowSteps = 0; var downLeft = 0
         var pendingOpen = windowTitle() != null
-        while (maxShops <= 0 || done < maxShops) {
+        var finished = false
+        while ((maxShops <= 0 || done < maxShops) && !finished) {
             if (!pendingOpen) {
-                val (dx, dy) = dirs[dirIx]
+                // naechster Schritt im Rasterlauf: entlang der Bahn, am Ende gap Schritte nach Sueden, dann Richtung umkehren
+                if (downLeft > 0) { dx = 0; dy = 1; downLeft-- ; if (downLeft == 0) { dx = if (rowSteps > 0 && px >= fw) -1 else 1; dy = 0; rowSteps = 0 } }
+                else if ((dx > 0 && px >= fw) || (dx < 0 && px <= 0)) { if (py + gap > fh) { finished = true; break }; downLeft = gap; continue }
                 g.swipe(0.13f * W, 0.727f * H, (0.13f + dx * 0.055f) * W, 0.727f * H + dy * 0.055f * W, 850)
-                if (++legDone >= legLen) { legDone = 0; dirIx = (dirIx + 1) % 4; if (++legsAtLen == 2) { legsAtLen = 0; legLen++ } }
+                px += dx; py += dy; if (dy == 0) rowSteps++
                 g.pause(250)
-                if (!pressActivate()) { if (++idle > 120) { g.log("Shop-Scan: lange kein neuer Shop - Ende"); break }; continue }
+                if (!pressActivate()) { continue }
                 var opened = false; var official = false
                 for (i in 0 until 8) {
                     g.pause(450)
@@ -213,23 +221,23 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
                     if (windowTitle() != null) { opened = true; break }
                     if (i == 2) pressActivate()
                 }
-                if (official) { g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); if (windowTitle() != null) closeWindow(); idle++; continue }
-                if (!opened) { idle++; continue }
+                if (official) { g.log("Gelber Shop (offizieller Verkaufsbereich) - uebersprungen"); if (windowTitle() != null) closeWindow(); continue }
+                if (!opened) continue
             }
             pendingOpen = false
             val wt = windowTitle() ?: continue
             val owner = wt.first.ifBlank { "?" }
             if (owner != "?" && !seen.add(owner.lowercase())) {
-                g.log("Shop \"$owner\" schon gescannt"); idle++; closeWindow(); continue
+                g.log("Shop \"$owner\" schon gescannt"); closeWindow(); continue
             }
-            idle = 0
             val items = readItems()
             closeWindow()
             val map = if (withMap) captureMap(owner) else Triple("", -1f, -1f)
-            ShopDb.put(Shop(owner, wt.second, ch, System.currentTimeMillis(), map.first, map.second, map.third, items))
+            ShopDb.put(Shop(owner, wt.second, ch, System.currentTimeMillis(), map.first, map.second, map.third, px, py, items))
             done++
-            g.log("Shop $done: \"$owner\" (${wt.second}) - ${items.size} Items")
+            g.log("Shop $done: \"$owner\" (${wt.second}) bei $px/$py - ${items.size} Items")
         }
+        if (finished) g.log("Shop-Scan: Feld ${fw}x$fh abgelaufen")
         g.log("Shop-Scan fertig: $done neue Shops, insgesamt ${ShopDb.shops.value.size} gespeichert")
     }
 }

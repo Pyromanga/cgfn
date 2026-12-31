@@ -24,6 +24,9 @@ data class Shop(
     val mapFile: String = "",
     val mapX: Float = -1f,
     val mapY: Float = -1f,
+    /** Eigene Koordinaten des Scanners (Joystick-Schritte ab Startpunkt, Ost = +x, Sued = +y); -9999 = unbekannt */
+    val posX: Int = -9999,
+    val posY: Int = -9999,
     val items: List<ShopItem> = emptyList()
 )
 
@@ -61,12 +64,12 @@ object ShopDb {
 
     fun csv(): String {
         fun q(t: String) = "\"" + t.replace("\"", "\"\"") + "\""
-        val sb = StringBuilder("Item;Stack;Preis;Preis pro Stueck;Boni;Besitzer;Shopname;Kanal;Slot;KarteX;KarteY;Zeit\n")
+        val sb = StringBuilder("Item;Stack;Preis;Preis pro Stueck;Boni;Besitzer;Shopname;Kanal;Slot;KarteX;KarteY;PosX;PosY;Zeit\n")
         rows().sortedWith(compareBy({ it.item.name.lowercase() }, { it.item.price })).forEach { r ->
             sb.append(q(r.item.name)).append(';').append(r.item.stack).append(';').append(r.item.price).append(';').append(r.item.price / r.item.stack.coerceAtLeast(1)).append(';').append(q(r.item.bonus)).append(';').append(q(r.shop.owner)).append(';').append(q(r.shop.title)).append(';')
                 .append(q(r.shop.channel)).append(';').append(r.item.slot).append(';')
                 .append(if (r.shop.mapX >= 0) "%.3f".format(r.shop.mapX) else "").append(';').append(if (r.shop.mapY >= 0) "%.3f".format(r.shop.mapY) else "").append(';')
-                .append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.GERMANY).format(java.util.Date(r.shop.time))).append('\n')
+                .append(if (r.shop.posX > -9999) r.shop.posX.toString() else "").append(';').append(if (r.shop.posY > -9999) r.shop.posY.toString() else "").append(';').append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.GERMANY).format(java.util.Date(r.shop.time))).append('\n')
         }
         return sb.toString()
     }

@@ -242,6 +242,16 @@ class InventoryCleaner(private val g: InventoryHost) {
                 val ja = g.lines(Region(0.25f, 0.45f, 0.50f, 0.40f)).firstOrNull { Txt.norm(it.first) == "ja" }
                 if (ja != null) g.tap(ja.second.first, ja.second.second) else g.tap(0.422f * W, 0.688f * H)
                 g.pause(550)
+                // Items mit 3 oder mehr Boni fragen nochmal ("Dieser Gegenstand koennte wertvoll sein ...") - immer mit Ja bestaetigen
+                for (again in 0 until 2) {
+                    g.invalidate()
+                    val q = g.lines(Region(0.25f, 0.15f, 0.50f, 0.70f))
+                    if (q.none { val t = Txt.norm(it.first); t.contains("wertvoll") || t.contains("boni") || t.contains("wirklich") || t.contains("fallenlassen") }) break
+                    g.log("Inventar: Rueckfrage (viele Boni) - Ja")
+                    val j2 = q.firstOrNull { Txt.norm(it.first) == "ja" }
+                    if (j2 != null) g.tap(j2.second.first, j2.second.second) else g.tap(0.422f * W, 0.688f * H)
+                    g.pause(550)
+                }
             }
         }
         g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")

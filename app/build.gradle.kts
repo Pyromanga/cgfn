@@ -12,8 +12,8 @@ android {
         applicationId = "dev.flowtap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 91
-        versionName = "0.9.68"
+        versionCode = 92
+        versionName = "0.9.69"
         // Nur arm64 -> kleinere APK (OpenCV + ML Kit bringen native Libs mit).
         // Fuer Emulator/x86: abiFilters um "x86_64" erweitern.
         ndk { abiFilters += listOf("arm64-v8a") }

@@ -547,7 +547,7 @@ class Engine(
                 }
             }
             StepType.INV_CLEAN -> { InventoryCleaner(host).run(); post(s) }
-            StepType.SHOP_SCAN -> { ShopScanner(host, s.count, !s.text.contains("nomap")).run(); post(s) }
+            StepType.SHOP_SCAN -> { ShopScanner(host, s.count, s.text).run(); post(s) }
             StepType.SNAP_TEXT -> {
                 invalidate()
                 snap = textLines(s.cond.region).map { norm(it.first) }
