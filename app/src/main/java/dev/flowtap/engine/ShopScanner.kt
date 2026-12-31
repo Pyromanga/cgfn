@@ -133,13 +133,18 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
     private fun isPopup(ls: List<Pair<String, Pair<Float, Float>>>) =
         ls.any { val t = Txt.norm(it.first); t.contains("verkaufspreis") || t.contains("satin") || t.contains("iptal") || t.contains("wiki") }
 
-    /** Item-Popup schliessen: ueber "Iptal" (Abbrechen), sonst ueber das X; nie "Satin Al" */
+    /** Das Popup ist immer senkrecht mittig: Hoehe der X-/Namenszeile = 0,99 H minus Hoehe der Knopfzeile (Satin Al / Iptal / Wiki) */
+    private fun popupXY(ls: List<Pair<String, Pair<Float, Float>>>): Float? {
+        val b = ls.filter { val t = Txt.norm(it.first); t.contains("satin") || t.contains("iptal") || t.contains("wiki") }.map { it.second.second }
+        return if (b.isEmpty()) null else 0.99f * H - b.average().toFloat()
+    }
+
+    /** Item-Popup schliessen: nur ueber das X (Iptal tut nichts); getippt wird nur, solange es auf einem frischen Bild noch offen ist */
     private suspend fun closePopup(ls: List<Pair<String, Pair<Float, Float>>>, nameY: Float?) {
-        // Getippt wird nur, solange das Popup auf einem FRISCHEN Bild wirklich noch da ist (sonst landet der Tap in der Spielwelt)
-        for (i in 0 until 3) {
-            val ip = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "iptal") }
-            if (i == 0 && ip != null) g.tap(ip.second.first, ip.second.second)
-            else g.tap(0.603f * W, nameY ?: (0.275f * H))
+        val y0 = popupXY(ls) ?: nameY ?: (0.275f * H)
+        val ys = listOf(y0, y0 + 0.012f * H, y0 - 0.012f * H)
+        for (y in ys) {
+            g.tap(0.601f * W, y)
             g.pause(350)
             g.invalidate()
             if (!isPopup(g.lines(popupReg))) return
@@ -200,7 +205,9 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
             }
             if (!pop) { if (++misses == 4) g.fail("Shop: mehrfach kein Item-Popup"); continue }
             // Name = oberste brauchbare Zeile im Popup (bei vielen Boni ist das Popup hoch und beginnt weit oben)
-            val name = ls.filter { it.second.second < 0.50f * H && it.second.first in 0.38f * W..0.62f * W && goodText(it.first) }.minByOrNull { it.second.second }
+            val xY = popupXY(ls)
+            val name = (if (xY != null) ls.filter { kotlin.math.abs(it.second.second - xY) < 0.03f * H && it.second.first in 0.38f * W..0.58f * W && goodText(it.first) }.minByOrNull { kotlin.math.abs(it.second.second - xY) }
+                else ls.filter { it.second.second in 0.22f * H..0.50f * H && it.second.first in 0.38f * W..0.58f * W && goodText(it.first) }.minByOrNull { it.second.second })
             val pr = ls.firstOrNull { Txt.norm(it.first).contains("verkaufspreis") }
             val standalone = ls.firstOrNull { Regex("^\\d{1,3}(?:[.,]\\d{3})+$").matches(it.first.trim()) }
             val value = standalone?.let { price(it.first) } ?: pr?.let { price(it.first) }
@@ -224,7 +231,7 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
                 }
             }
             items += ShopItem(cleanName(name?.first?.trim().orEmpty()).ifBlank { "?" }, value ?: 0L, pr?.first ?: standalone?.first ?: "", r * 5 + c + 1, stackOf(f0, cx, cy), bonus, shot)
-            closePopup(ls, name?.second?.second)
+            closePopup(ls, xY ?: name?.second?.second)
         }
         return items
     }
