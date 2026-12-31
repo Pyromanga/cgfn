@@ -169,3 +169,6 @@ Anker ist die Referenz.
 T23: Kollaps repliziert (gepaarte Seeds), aber a in {1,4,24} ist praktisch dieselbe Zufallsrotation;
 "scharfer Bruch bei a=1" nicht gedeckt.
 Dosiskurve a=0.03..0.3 (31.12.): allmaehlicher Abfall, kein Sprung. Details: hub/audit/T23.md
+
+## Audit 2026-12-31: T32/T33 UNGUELTIG
+Dense-Labels sind konstant 0. Details: hub/audit/T32_T33.md

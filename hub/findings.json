@@ -587,7 +587,7 @@
    "results/t32_measurements.json",
    "results/t32_run.log"
   ],
-  "status": "unverified (AI-generated)"
+  "status": "INVALID: dense labels are constant, see hub/audit/T32_T33.md"
  },
  {
   "id": "T33",
@@ -600,7 +600,7 @@
    "results/t33_run.log",
    "results/t33_signalstaerke_match_results.txt"
   ],
-  "status": "unverified (AI-generated)"
+  "status": "INVALID: dense labels are constant, see hub/audit/T32_T33.md"
  },
  {
   "id": "B1",
