@@ -424,7 +424,7 @@
    "results/t23_schalter_dosis_results.txt",
    "results/t23_schalter_dosis_table.csv"
   ],
-  "status": "audit: replicated (paired seeds); dose claim not supported, see hub/audit/T23.md"
+  "status": "audit: replicated (paired seeds); sharp-break claim not supported (gradual curve at small a), see hub/audit/T23.md"
  },
  {
   "id": "T24",

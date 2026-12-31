@@ -3,7 +3,7 @@ import json, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTES = {'T23': 'audit: replicated (paired seeds); dose claim not supported, see hub/audit/T23.md'}
+NOTES = {'T23': 'audit: replicated (paired seeds); sharp-break claim not supported (gradual curve at small a), see hub/audit/T23.md'}
 ID = r'(?:[GTB]\d+[a-z]?(?:/T\d+[a-z]?)?(?:-R\d)?|W1-P\d)'
 
 

@@ -167,4 +167,5 @@ Anker ist die Referenz.
 
 ## Audit 2026-12-30 (KI, ungeprueft)
 T23: Kollaps repliziert (gepaarte Seeds), aber a in {1,4,24} ist praktisch dieselbe Zufallsrotation;
-"scharfer Bruch bei a=1" nicht gedeckt. Details: hub/audit/T23.md
+"scharfer Bruch bei a=1" nicht gedeckt.
+Dosiskurve a=0.03..0.3 (31.12.): allmaehlicher Abfall, kein Sprung. Details: hub/audit/T23.md
