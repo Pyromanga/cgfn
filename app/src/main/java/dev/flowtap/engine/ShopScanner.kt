@@ -135,11 +135,13 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
 
     /** Item-Popup schliessen: ueber "Iptal" (Abbrechen), sonst ueber das X; nie "Satin Al" */
     private suspend fun closePopup(ls: List<Pair<String, Pair<Float, Float>>>, nameY: Float?) {
+        // Getippt wird nur, solange das Popup auf einem FRISCHEN Bild wirklich noch da ist (sonst landet der Tap in der Spielwelt)
         for (i in 0 until 3) {
             val ip = ls.firstOrNull { Txt.fuzzyHas(Txt.norm(it.first), "iptal") }
             if (i == 0 && ip != null) g.tap(ip.second.first, ip.second.second)
-            else g.tap(0.603f * W, if (i == 2) 0.147f * H else (nameY ?: (0.28f * H)))
-            g.pause(280)
+            else g.tap(0.603f * W, nameY ?: (0.275f * H))
+            g.pause(350)
+            g.invalidate()
             if (!isPopup(g.lines(popupReg))) return
         }
         g.fail("Shop: Item-Popup liess sich nicht schliessen")
