@@ -554,6 +554,11 @@
               "note": "Hinlaufen, bis die Ziel-Leiste erscheint",
               "body": [
                 {
+                  "type": "CALL",
+                  "text": "@M2 Wiederbeleben",
+                  "ms": 50
+                },
+                {
                   "type": "IF",
                   "cond": {
                     "type": "MOTION",
@@ -748,6 +753,11 @@
                         {
                           "type": "CALL",
                           "text": "@M2 Stillstand pruefen",
+                          "ms": 50
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Wiederbeleben",
                           "ms": 50
                         },
                         {
@@ -1014,6 +1024,11 @@
       "module": true,
       "description": "Eine Runde: Metin suchen, wenn einer da ist toeten, danach einsammeln. Wird vor dem ersten Kanalwechsel und nach jedem Wechsel ausgefuehrt.",
       "steps": [
+        {
+          "type": "CALL",
+          "text": "@M2 Wiederbeleben",
+          "ms": 50
+        },
         {
           "type": "CALL",
           "text": "@M2 Metin suchen",
@@ -2106,6 +2121,53 @@
                   "text": "Meldung 'Inventar ist voll' - wird vor dem Hoppen aufgeraeumt"
                 }
               ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "M2 Wiederbeleben",
+      "module": true,
+      "description": "Gestorben? Dann immer 'Hier wiederbeleben' (nicht im Dorf), damit der Charakter am Ort bleibt.",
+      "steps": [
+        {
+          "type": "IF",
+          "ms": 50,
+          "note": "Tot-Fenster da?",
+          "cond": {
+            "type": "TEXT",
+            "text": "wiederbeleben",
+            "region": {
+              "x": 0.28,
+              "y": 0.55,
+              "w": 0.46,
+              "h": 0.14
+            }
+          },
+          "body": [
+            {
+              "type": "LOG",
+              "text": "Gestorben - hier wiederbeleben"
+            },
+            {
+              "type": "TAP",
+              "x": 0.581,
+              "y": 0.623,
+              "ms": 900,
+              "note": "Hier wiederbeleben"
+            },
+            {
+              "type": "WAIT",
+              "ms": 2500
+            },
+            {
+              "type": "SET_VAR",
+              "name": "metinok"
+            },
+            {
+              "type": "SET_VAR",
+              "name": "ziel"
             }
           ]
         }
