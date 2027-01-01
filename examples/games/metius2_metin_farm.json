@@ -123,12 +123,32 @@
     {
       "name": "M2 Aufsitzen",
       "module": true,
-      "description": "Wartet bis der Ladebildschirm weg ist, wirkt beide Skills (Cast-Zeit abwarten) und steigt dann auf. Skill-Plaetze: untere Leiste, 2. Reihe, Platz 1 und 2 (Koordinaten fuer diesen Charakter). ACHTUNG: sitzt man schon auf, steigt man wieder ab. Wartezeiten nach den Skills und dem Sattel sind knapp gehalten (je 1,7 s / 1,2 s); wenn ein Skill nicht fertig wirkt, in diesem Modul die Zeiten erhoehen.",
+      "description": "Wartet bis der Ladebildschirm weg ist, wirkt Skill 1 (nur wenn Variable skills >= 2) und Skill 2 (Cast-Zeit abwarten) und steigt dann auf. Skill-Plaetze: untere Leiste, 2. Reihe, Platz 1 und 2 (Koordinaten fuer diesen Charakter). ACHTUNG: sitzt man schon auf, steigt man wieder ab. Wartezeiten nach den Skills und dem Sattel sind knapp gehalten (je 1,7 s / 1,2 s); wenn ein Skill nicht fertig wirkt, in diesem Modul die Zeiten erhoehen.",
       "steps": [
         {
           "type": "WAIT",
           "ms": 150,
           "note": "kurz warten"
+        },
+        {
+          "type": "IF",
+          "cond": {
+            "type": "VAR",
+            "varName": "skills",
+            "op": ">=",
+            "value": 2
+          },
+          "ms": 50,
+          "note": "2 Skills: Skill 1 wirken",
+          "body": [
+            {
+              "type": "TAP",
+              "x": 0.596,
+              "y": 0.773,
+              "ms": 1700,
+              "note": "Skill 1 wirken"
+            }
+          ]
         },
         {
           "type": "TAP",
@@ -749,6 +769,11 @@
                           },
                           "note": "Lebens-% nachher",
                           "text": "pct"
+                        },
+                        {
+                          "type": "CALL",
+                          "text": "@M2 Heilen",
+                          "ms": 50
                         },
                         {
                           "type": "CALL",
@@ -2172,6 +2197,20 @@
           ]
         }
       ]
+    },
+    {
+      "name": "M2 Heilen",
+      "module": true,
+      "description": "Trinkt einen Heiltrank (Schnellleiste, 2. Reihe, Platz 4). Wird in jeder Kampfrunde (ca. alle 3-4 s) gedrueckt; bei vollen Lebenspunkten verbraucht das Spiel keinen Trank.",
+      "steps": [
+        {
+          "type": "TAP",
+          "x": 0.786,
+          "y": 0.773,
+          "ms": 150,
+          "note": "Heiltrank"
+        }
+      ]
     }
   ],
   "flow": {
@@ -2193,6 +2232,12 @@
       {
         "type": "LOG",
         "text": "Erst hier schauen, bevor gehoppt wird"
+      },
+      {
+        "type": "SET_VAR",
+        "name": "skills",
+        "value": 2,
+        "note": "Anzahl Skills des Charakters (1 = nur Skill 2, 2 = beide)"
       },
       {
         "type": "SET_VAR",
