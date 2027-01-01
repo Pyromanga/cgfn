@@ -554,7 +554,7 @@ class Engine(
                 log("Texte gemerkt: ${snap.size}")
             }
             StepType.TAP_NEW -> {
-                val ignore = s.cond.text.lowercase().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val ignore = s.cond.text.lowercase().split(",").map { it.trim() }.filter { it.isNotEmpty() } + listOf("beleb") // Tot-Fenster ("Im Dorf wiederbeleben") ist nie Beute
                 var n = 0
                 while (n < s.count.coerceAtLeast(1)) {
                     invalidate()

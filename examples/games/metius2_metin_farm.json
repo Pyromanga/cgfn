@@ -1025,6 +1025,12 @@
       "steps": [
         {
           "type": "CALL",
+          "text": "@M2 Wiederbeleben",
+          "ms": 50,
+          "note": "Tot? Erst wiederbeleben, sonst wird 'Im Dorf wiederbeleben' als Beute angetippt"
+        },
+        {
+          "type": "CALL",
           "text": "@M2 Inventar voll pruefen",
           "ms": 30
         },
@@ -2199,12 +2205,12 @@
     {
       "name": "M2 Wiederbeleben",
       "module": true,
-      "description": "Gestorben? Dann immer 'Hier wiederbeleben' (nicht im Dorf), damit der Charakter am Ort bleibt. Sucht nur nach 'beleb' (toleriert Lesefehler), tippt bis zu 3x und prueft danach, ob das Fenster weg ist. Wird auch beim Suchen und nach dem Kanalwechsel geprueft, nicht nur im Kampf.",
+      "description": "Gestorben? Dann immer 'Hier wiederbeleben' (nie im Dorf). Der Knopf wird erst nach einer Wartezeit (ca. 25-30 s) aktiv, deshalb wird bis zu 14x im Abstand von ca. 3,5 s getippt, bis das Fenster weg ist.",
       "steps": [
         {
           "type": "LOOP",
-          "count": 3,
-          "note": "Bis das Tot-Fenster weg ist",
+          "count": 14,
+          "note": "Bis das Tot-Fenster weg ist (der Knopf 'Hier wiederbeleben' geht erst nach ca. 25-30 s, bis dahin bewirkt der Tipp nichts)",
           "body": [
             {
               "type": "IF",
