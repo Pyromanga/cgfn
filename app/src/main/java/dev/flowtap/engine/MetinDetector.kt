@@ -3,6 +3,7 @@ package dev.flowtap.engine
 import android.graphics.Bitmap
 import org.opencv.android.Utils
 import org.opencv.core.Core
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
@@ -18,7 +19,7 @@ import org.opencv.imgproc.Imgproc
  */
 object MetinDetector {
     /** Ein erkannter Metin: Tippposition (Bildpixel), Schild-Wert 0..1 und ob der Stein gefunden wurde (sonst Schaetzung unter dem Schild) */
-    data class Target(val x: Float, val y: Float, val score: Float, val stoneFound: Boolean, val lx: Float = 0f, val ly: Float = 0f)
+    data class Target(val x: Float, val y: Float, val score: Float, val stoneFound: Boolean, val lx: Float = 0f, val ly: Float = 0f, val aura: Boolean = false)
 
     /**
      * Alle sichtbaren Metins, der Bildmitte am naechsten zuerst. [blocked] sagt, ob ein Punkt unter einem Bedienelement liegt (nicht antippbar);
@@ -28,16 +29,82 @@ object MetinDetector {
     @Volatile var lastBest = 0f
     private const val SURE = 0.78f
 
-    fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
-        metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->
+    /** Feuer-Aura um einen Metin-Stein: Schwerpunkt (Bildpixel) und Flaeche als Anteil am Bild */
+    data class Blob(val x: Float, val y: Float, val area: Float)
+
+    /**
+     * Die orange/gelbe Feuer-Aura ist das zuverlaessigste Merkmal eines Metins (das Schild ist klein und wird von Menschen, Meldungen und
+     * Knoepfen verdeckt, rote Monsternamen sehen ihm aehnlich). Gesucht werden zusammenhaengende Flaechen in Aura-Farben, ohne Bedienelemente
+     * und ohne die Spielerfigur (deren Mitte hat eigene Effekte).
+     */
+    private fun auraBlobs(b: Bitmap): List<Blob> {
+        Vision.ensure()
+        val W = 720
+        val sm = Bitmap.createScaledBitmap(b, W, (b.height * (W / b.width.toFloat())).toInt().coerceAtLeast(1), true)
+        val w = sm.width; val h = sm.height
+        val px = IntArray(w * h); sm.getPixels(px, 0, w, 0, 0, w, h)
+        val mk = ByteArray(w * h)
+        for (y in 0 until h) {
+            val fy = y / h.toFloat()
+            if (fy < 0.10f || fy > 0.88f) continue
+            for (x in 0 until w) {
+                val fx = x / w.toFloat()
+                if (fx > 0.70f && fy < 0.42f) continue          // Minikarte/Menue
+                if (fx < 0.20f && (fy < 0.30f || fy > 0.55f)) continue  // Spielerfenster, Joystick
+                if (fx > 0.56f && fy > 0.58f) continue          // Skill-/Angriffsknoepfe
+                val c = px[y * w + x]; val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+                if (r > 190 && r - bl > 90 && g in 51..189 && r - g > 40) mk[y * w + x] = 1
+            }
+        }
+        val m = Mat(h, w, CvType.CV_8UC1); m.put(0, 0, mk)
+        val k = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0))
+        Imgproc.morphologyEx(m, m, Imgproc.MORPH_CLOSE, k)
+        val lab = Mat(); val st = Mat(); val cen = Mat()
+        val n = Imgproc.connectedComponentsWithStats(m, lab, st, cen)
+        val out = ArrayList<Blob>()
+        for (i in 1 until n) {
+            val area = st.get(i, Imgproc.CC_STAT_AREA)[0].toFloat() / (w * h)
+            if (area < 0.0008f) continue
+            val cx = cen.get(i, 0)[0].toFloat() / w; val cy = cen.get(i, 1)[0].toFloat() / h
+            if (kotlin.math.abs(cx - 0.49f) < 0.08f && kotlin.math.abs(cy - 0.54f) < 0.13f) continue   // Spielerfigur
+            out.add(Blob(cx * b.width, cy * b.height, area))
+        }
+        listOf(m, k, lab, st, cen).forEach { it.release() }
+        return out
+    }
+
+    fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> {
+        val labels = metinLabels(f, tpl)
+        val blobs = runCatching { auraBlobs(f) }.getOrDefault(emptyList())
+        val used = BooleanArray(blobs.size)
+        val out = ArrayList<Target>()
+        fun add(px: Float, py: Float, sc: Float, stone: Boolean, lx: Float, ly: Float, aura: Boolean) {
+            if (blocked(px, py)) onBlocked(px, py) else out.add(Target(px, py, sc, stone, lx, ly, aura))
+        }
+        // 1) Schilder. Mit Aura darunter: sicher. Ohne Aura nur bei starkem Schild-Wert (in Menschenmengen passt die Form auch auf rote Monsternamen).
+        for (lb in labels.sortedBy { kotlin.math.abs(it.first - f.width / 2f) }) {
+            val bi = blobs.indices.filter { i ->
+                kotlin.math.abs(blobs[i].x - lb.first) < 0.09f * f.width && blobs[i].y > lb.second - 0.05f * f.height && blobs[i].y < lb.second + 0.30f * f.height
+            }.minByOrNull { kotlin.math.abs(blobs[it].x - lb.first) }
+            if (bi != null) {
+                used[bi] = true
+                add(blobs[bi].x, blobs[bi].y + 0.04f * f.height, maxOf(lb.third, 0.86f), true, lb.first, lb.second, true)
+                continue
+            }
+            if (lb.third < 0.80f) continue
             val st = runCatching { stoneBelow(f, lb.first, lb.second, blocked) }.getOrNull()
             val gl = if (st == null) runCatching { glowCentroid(f, lb.first, lb.second + 0.09f * f.height, 0.06f * f.width, 0.08f * f.height, 0.14f * f.height) }.getOrNull() else null
             val px = st?.first ?: gl?.first ?: lb.first
             val py = st?.second ?: gl?.let { it.second + 0.055f * f.height } ?: (lb.second + 0.10f * f.height)
-            // Unter 0,80 nur gelten lassen, wenn darunter auch ein Stein erkannt wurde (Schild im Dunkeln/vor Gras ist schwaecher)
-            if (lb.third < SURE && st == null) null
-            else if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null, lb.first, lb.second)
+            add(px, py, lb.third, st != null, lb.first, lb.second, false)
         }
+        // 2) Grosse Aura ohne lesbares Schild (Schild verdeckt / zu klein): reicht allein
+        for (i in blobs.indices) {
+            if (used[i] || blobs[i].area < 0.0014f) continue
+            add(blobs[i].x, blobs[i].y + 0.04f * f.height, 0.86f, true, blobs[i].x, blobs[i].y - 0.10f * f.height, true)
+        }
+        return out.sortedBy { kotlin.math.abs(it.x - f.width / 2f) }
+    }
 
     /**
      * Metin-Namensschild per Bild finden: "Metin der ..." steht immer in derselben roten Schrift und Groesse (unabhaengig von der Aura-Farbe).

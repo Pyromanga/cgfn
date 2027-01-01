@@ -312,8 +312,8 @@ class Engine(
                     lastBlockedX = blockedX; lastBlockedY = blockedY
                 } else { setVar("blk", 0); setVar("blkworse", 0); lastBlockedY = -1f }
                 val t = ts.firstOrNull() ?: run { RunRecorder.view(f, " (bestes Schild ${"%.2f".format(MetinDetector.lastBest)})"); return Hit(false, info = "kein Metin sichtbar") }
-                RunRecorder.shot("Metin-Schild ${"%.2f".format(t.score)}" + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
-                Hit(true, t.x, t.y, "Metin-Schild + Stein")
+                RunRecorder.shot((if (t.aura) "Metin-Aura" else "Metin-Schild ${"%.2f".format(t.score)}") + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
+                Hit(true, t.x, t.y, if (t.aura) "Metin-Aura" else "Metin-Schild + Stein")
             }
             CondType.PIXEL -> {
                 val f = frame() ?: return Hit(false, info = "kein Screenshot")
