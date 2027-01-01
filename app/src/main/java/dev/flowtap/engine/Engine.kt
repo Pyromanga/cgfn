@@ -80,6 +80,30 @@ class Engine(
     private var lastBlockedY = -1f
     private var lastBlockedX = -1f
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
+    // Schilder mit mittlerem Wert (unter 0,86) per Text gegenpruefen: in Menschenmengen passt die Bildsuche auch auf rote Monsternamen ("Wilder Infanterist")
+    private val labelCache = ArrayList<Triple<Float, Float, Pair<Long, Boolean>>>()
+    private suspend fun verifyLabels(f: Bitmap, ts: List<MetinDetector.Target>): List<MetinDetector.Target> {
+        val now = SystemClock.elapsedRealtime()
+        labelCache.removeAll { now - it.third.first > 4000 }
+        val out = ArrayList<MetinDetector.Target>()
+        for (t in ts) {
+            if (t.score >= 0.86f || t.lx <= 0f) { out.add(t); continue }
+            val c = labelCache.firstOrNull { abs(it.first - t.lx) < 0.03f * f.width && abs(it.second - t.ly) < 0.03f * f.height }
+            val ok = if (c != null) c.third.second else {
+                val txt = runCatching {
+                    val crop = Vision.cropRel(f, ((t.lx - 0.10f * f.width) / f.width).coerceAtLeast(0f), ((t.ly - 0.025f * f.height) / f.height).coerceAtLeast(0f), 0.20f, 0.05f)
+                    Ocr.read(Bitmap.createScaledBitmap(crop, crop.width * 3, crop.height * 3, true)).lowercase()
+                }.getOrNull()
+                val good = txt == null || listOf("etin", "meti", "ctin", "tin d", "metln").any { txt.contains(it) }
+                labelCache.add(Triple(t.lx, t.ly, Pair(now, good)))
+                if (!good) log("Schild verworfen (kein 'Metin' im Text: \"${txt?.replace("\n", " ")?.take(28)}\", Wert ${"%.2f".format(t.score)})")
+                good
+            }
+            if (ok) out.add(t)
+        }
+        return out
+    }
+
     private fun blockedByUi(px: Float, py: Float, w: Int, h: Int): Boolean {
         val x = px / w; val y = py / h
         // Bedienelemente als Ellipsen (Mitte x, y, Radius x, y in Bruchteilen der Bildgroesse): Joystick, Sattel, Hand, "Hinzufuegen", Skill-Raster, Angriff
@@ -273,10 +297,11 @@ class Engine(
                 val tpl = Store.asset("metin_label") ?: return Hit(false, info = "Vorlage metin_label fehlt")
                 // Liegt ein Metin nur unter Chat/Knoepfen, merken wir uns das in den Variablen blk (1/0), blky (Hoehe in %) und blkworse (1 = tiefer als beim letzten Mal)
                 var blockedX = -1f; var blockedY = -1f
-                val ts = runCatching {
+                val ts0 = runCatching {
                     MetinDetector.find(f, tpl, { x, y -> blockedByUi(x, y, f.width, f.height) },
                         { x, y -> if (blockedY < 0f) { blockedX = x / f.width; blockedY = y / f.height }; log("Metin liegt unter einem Bedienelement - Kamera muss anders stehen") })
                 }.getOrDefault(emptyList())
+                val ts = verifyLabels(f, ts0)
                 if (ts.isEmpty() && blockedY >= 0f) {
                     // blkmode 1 = Metin ganz unten (Chat): Kamera neigen; 0 = Metin unter Knoepfen/Rand: seitlich drehen, bis er Richtung Bildmitte-links kommt
                     val pitch = blockedY > 0.84f || (blockedX in 0.15f..0.70f && blockedY > 0.74f)

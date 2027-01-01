@@ -18,7 +18,7 @@ import org.opencv.imgproc.Imgproc
  */
 object MetinDetector {
     /** Ein erkannter Metin: Tippposition (Bildpixel), Schild-Wert 0..1 und ob der Stein gefunden wurde (sonst Schaetzung unter dem Schild) */
-    data class Target(val x: Float, val y: Float, val score: Float, val stoneFound: Boolean)
+    data class Target(val x: Float, val y: Float, val score: Float, val stoneFound: Boolean, val lx: Float = 0f, val ly: Float = 0f)
 
     /**
      * Alle sichtbaren Metins, der Bildmitte am naechsten zuerst. [blocked] sagt, ob ein Punkt unter einem Bedienelement liegt (nicht antippbar);
@@ -35,7 +35,7 @@ object MetinDetector {
             val py = st?.second ?: (lb.second + 0.10f * f.height)
             // Unter 0,80 nur gelten lassen, wenn darunter auch ein Stein erkannt wurde (Schild im Dunkeln/vor Gras ist schwaecher)
             if (lb.third < SURE && st == null) null
-            else if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null)
+            else if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null, lb.first, lb.second)
         }
 
     /**
