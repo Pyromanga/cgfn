@@ -94,9 +94,10 @@ class Engine(
                     val crop = Vision.cropRel(f, ((t.lx - 0.10f * f.width) / f.width).coerceAtLeast(0f), ((t.ly - 0.025f * f.height) / f.height).coerceAtLeast(0f), 0.20f, 0.05f)
                     Ocr.read(Bitmap.createScaledBitmap(crop, crop.width * 3, crop.height * 3, true)).lowercase()
                 }.getOrNull()
-                val good = txt == null || listOf("etin", "meti", "ctin", "tin d", "metln").any { txt.contains(it) }
+                // Nur verwerfen, wenn eindeutig ein Monstername gelesen wird (Metin-Schilder werden von der Texterkennung oft verstuemmelt gelesen)
+                val good = txt == null || listOf("wilde", "infant", "bogens", "gener", "soldat", "ergeb", "schwarzw", "sturm", "boser", "böser").none { txt.contains(it) }
                 labelCache.add(Triple(t.lx, t.ly, Pair(now, good)))
-                if (!good) log("Schild verworfen (kein 'Metin' im Text: \"${txt?.replace("\n", " ")?.take(28)}\", Wert ${"%.2f".format(t.score)})")
+                if (!good) log("Schild verworfen (Monstername gelesen: \"${txt?.replace("\n", " ")?.take(28)}\", Wert ${"%.2f".format(t.score)})")
                 good
             }
             if (ok) out.add(t)
