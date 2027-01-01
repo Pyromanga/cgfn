@@ -177,6 +177,11 @@
           "note": "Eine Runde, hoch und runter ein bisschen",
           "body": [
             {
+              "type": "CALL",
+              "text": "@M2 Wiederbeleben",
+              "ms": 50
+            },
+            {
               "type": "LOOP",
               "count": 4,
               "body": [
@@ -228,6 +233,11 @@
                   "note": "Schwenk rechts, etwas nach unten"
                 }
               ]
+            },
+            {
+              "type": "CALL",
+              "text": "@M2 Wiederbeleben",
+              "ms": 50
             },
             {
               "type": "LOOP",
@@ -1135,6 +1145,11 @@
           },
           "body": [
             {
+              "type": "SET_VAR",
+              "name": "leer",
+              "value": 0
+            },
+            {
               "type": "IF",
               "cond": {
                 "type": "VAR",
@@ -1212,6 +1227,31 @@
             {
               "type": "LOG",
               "text": "Kein Metin gefunden - weiter zum naechsten Kanal"
+            },
+            {
+              "type": "ADD_VAR",
+              "name": "leer",
+              "value": 1
+            },
+            {
+              "type": "IF",
+              "cond": {
+                "type": "VAR",
+                "varName": "leer",
+                "op": ">=",
+                "value": 12
+              },
+              "ms": 50,
+              "note": "12 Kanaele in Folge ohne Metin = irgendwas stimmt nicht",
+              "body": [
+                {
+                  "type": "LOG",
+                  "text": "12 Kanaele ohne Metin - vermutlich im Dorf oder verirrt - Lauf beendet"
+                },
+                {
+                  "type": "STOP"
+                }
+              ]
             }
           ]
         }
@@ -1692,6 +1732,11 @@
         {
           "type": "LOG",
           "text": "Kanalwechsel versucht"
+        },
+        {
+          "type": "CALL",
+          "text": "@M2 Wiederbeleben",
+          "ms": 50
         }
       ]
     },
@@ -2154,45 +2199,59 @@
     {
       "name": "M2 Wiederbeleben",
       "module": true,
-      "description": "Gestorben? Dann immer 'Hier wiederbeleben' (nicht im Dorf), damit der Charakter am Ort bleibt.",
+      "description": "Gestorben? Dann immer 'Hier wiederbeleben' (nicht im Dorf), damit der Charakter am Ort bleibt. Sucht nur nach 'beleb' (toleriert Lesefehler), tippt bis zu 3x und prueft danach, ob das Fenster weg ist. Wird auch beim Suchen und nach dem Kanalwechsel geprueft, nicht nur im Kampf.",
       "steps": [
         {
-          "type": "IF",
-          "ms": 50,
-          "note": "Tot-Fenster da?",
-          "cond": {
-            "type": "TEXT",
-            "text": "wiederbeleben",
-            "region": {
-              "x": 0.28,
-              "y": 0.55,
-              "w": 0.46,
-              "h": 0.14
-            }
-          },
+          "type": "LOOP",
+          "count": 3,
+          "note": "Bis das Tot-Fenster weg ist",
           "body": [
             {
-              "type": "LOG",
-              "text": "Gestorben - hier wiederbeleben"
-            },
-            {
-              "type": "TAP",
-              "x": 0.581,
-              "y": 0.623,
-              "ms": 900,
-              "note": "Hier wiederbeleben"
-            },
-            {
-              "type": "WAIT",
-              "ms": 2500
-            },
-            {
-              "type": "SET_VAR",
-              "name": "metinok"
-            },
-            {
-              "type": "SET_VAR",
-              "name": "ziel"
+              "type": "IF",
+              "ms": 50,
+              "note": "Tot-Fenster da?",
+              "cond": {
+                "type": "TEXT",
+                "text": "beleb",
+                "region": {
+                  "x": 0.28,
+                  "y": 0.55,
+                  "w": 0.46,
+                  "h": 0.14
+                }
+              },
+              "body": [
+                {
+                  "type": "LOG",
+                  "text": "Gestorben - hier wiederbeleben"
+                },
+                {
+                  "type": "TAP",
+                  "x": 0.581,
+                  "y": 0.623,
+                  "ms": 900,
+                  "note": "Hier wiederbeleben"
+                },
+                {
+                  "type": "WAIT",
+                  "ms": 2500
+                },
+                {
+                  "type": "SET_VAR",
+                  "name": "metinok",
+                  "value": 0
+                },
+                {
+                  "type": "SET_VAR",
+                  "name": "ziel",
+                  "value": 0
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "BREAK"
+                }
+              ]
             }
           ]
         }
@@ -2244,6 +2303,11 @@
         "name": "cleanEvery",
         "value": 2,
         "note": "Inventar nur jeden 2. Kill aufraeumen (1 = jedes Mal)"
+      },
+      {
+        "type": "SET_VAR",
+        "name": "leer",
+        "value": 0
       },
       {
         "type": "SET_VAR",
