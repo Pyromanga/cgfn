@@ -69,10 +69,14 @@ object MetinDetector {
             rgba.release(); ch.forEach { it.release() }
         }
         val H = red.rows()
-        red.submat(0, (0.10f * H).toInt(), 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
-        red.submat((0.88f * H).toInt(), H, 0, red.cols()).setTo(org.opencv.core.Scalar(0.0))
-        // Ziel-Leiste und Meldungs-Banner oben Mitte haben ebenfalls rote Namen ("Lv. 2 Hungriger Wolf"): kein Metin-Schild
-        red.submat(0, (0.16f * H).toInt(), (0.28f * red.cols()).toInt(), (0.72f * red.cols()).toInt()).setTo(org.opencv.core.Scalar(0.0))
+        val C = red.cols()
+        fun zero(x0: Float, y0: Float, x1: Float, y1: Float) = red.submat((y0 * H).toInt(), (y1 * H).toInt(), (x0 * C).toInt(), (x1 * C).toInt()).setTo(org.opencv.core.Scalar(0.0))
+        // Sperrzonen bewusst eng: ein weit entfernter Metin hat sein Schild weit oben (bis ca. 6 % Bildhoehe)
+        zero(0f, 0f, 1f, 0.05f)          // oberster Rand
+        zero(0f, 0.88f, 1f, 1f)          // Chat unten
+        zero(0.38f, 0f, 0.62f, 0.075f)   // Ziel-Leiste / Meldungs-Banner (rote Namen "Lv. 2 Hungriger Wolf")
+        zero(0f, 0f, 0.18f, 0.12f)       // Lebens-/Manaleiste links oben
+        zero(0.84f, 0f, 1f, 0.36f)       // Minikarte mit roten Punkten
         val out = ArrayList<Triple<Float, Float, Float>>()
         lastBest = 0f
         // Drei Groessen (+-8 %), falls das Bild des Geraets etwas anders skaliert ist als die Beispielbilder
