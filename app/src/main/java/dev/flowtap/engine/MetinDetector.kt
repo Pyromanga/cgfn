@@ -31,8 +31,9 @@ object MetinDetector {
     fun find(f: Bitmap, tpl: Bitmap, blocked: (Float, Float) -> Boolean, onBlocked: (Float, Float) -> Unit = { _, _ -> }): List<Target> =
         metinLabels(f, tpl).sortedBy { kotlin.math.abs(it.first - f.width / 2f) }.mapNotNull { lb ->
             val st = runCatching { stoneBelow(f, lb.first, lb.second, blocked) }.getOrNull()
-            val px = st?.first ?: lb.first
-            val py = st?.second ?: (lb.second + 0.10f * f.height)
+            val gl = if (st == null) runCatching { glowCentroid(f, lb.first, lb.second + 0.09f * f.height, 0.06f * f.width, 0.08f * f.height, 0.14f * f.height) }.getOrNull() else null
+            val px = st?.first ?: gl?.first ?: lb.first
+            val py = st?.second ?: gl?.let { it.second + 0.055f * f.height } ?: (lb.second + 0.10f * f.height)
             // Unter 0,80 nur gelten lassen, wenn darunter auch ein Stein erkannt wurde (Schild im Dunkeln/vor Gras ist schwaecher)
             if (lb.third < SURE && st == null) null
             else if (blocked(px, py)) { onBlocked(px, py); null } else Target(px, py, lb.third, st != null, lb.first, lb.second)
@@ -117,6 +118,26 @@ object MetinDetector {
         return out.sortedByDescending { it.third }
     }
 
+    /**
+     * Schwerpunkt der orangen Aura um den Metin-Stein in einem Kasten (Mitte cx/cy, Halbbreite rx, Hoehe von cy-up bis cy+down, Bildpixel).
+     * Liegt verlaesslicher auf dem Stein als die Kontur (Tipp lag oft links daneben). Gibt null zurueck, wenn zu wenig Aura zu sehen ist.
+     */
+    private fun glowCentroid(b: Bitmap, cx: Float, cy: Float, rx: Float, up: Float, down: Float): Pair<Float, Float>? {
+        val bw = b.width; val bh = b.height
+        val x0 = (cx - rx).toInt().coerceAtLeast(0); val x1 = (cx + rx).toInt().coerceAtMost(bw)
+        val y0 = (cy - up).toInt().coerceAtLeast(0); val y1 = (cy + down).toInt().coerceAtMost(bh)
+        val w = x1 - x0; val h = y1 - y0
+        if (w < 10 || h < 10) return null
+        val px = IntArray(w * h); b.getPixels(px, 0, w, x0, y0, w, h)
+        var n = 0; var sx = 0L; var sy = 0L
+        for (i in px.indices) {
+            val c = px[i]; val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+            if (r > 190 && r - bl > 90 && g in 51..189 && r - g > 40) { n++; sx += i % w; sy += i / w }
+        }
+        if (n < 0.00022f * bw * bh) return null
+        return Pair(x0 + sx.toFloat() / n, y0 + sy.toFloat() / n)
+    }
+
     /** Sucht unter einem Namensschild (Mittelpunkt lx,ly in Bildpixeln) den Stein: staerkster kompakter Kontrast zur Umgebung, nahe der Schildmitte. */
     private fun stoneBelow(b: Bitmap, lx: Float, ly: Float, blocked: (Float, Float) -> Boolean): Pair<Float, Float>? {
         Vision.ensure()
@@ -174,6 +195,15 @@ object MetinDetector {
             if (alt != null) best = alt
         }
         listOf(rgb, g, gf, bg, diff, m, m8).forEach { it.release() }
+        // Aura-Schwerpunkt als Zielpunkt (Stein liegt etwas unter dem Schwerpunkt der Flammen)
+        val cur = best
+        if (cur != null) {
+            val gc = glowCentroid(b, cur.first, cur.second, 0.07f * bw, 0.12f * bh, 0.08f * bh)
+            if (gc != null) {
+                val nx = gc.first; val ny = gc.second + 0.055f * bh
+                if (kotlin.math.abs(nx - cur.first) < 0.07f * bw && kotlin.math.abs(ny - cur.second) < 0.10f * bh && !blocked(nx, ny)) best = Pair(nx, ny)
+            }
+        }
         return best
     }
 
