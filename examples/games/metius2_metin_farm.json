@@ -840,6 +840,76 @@
                           "ms": 50
                         },
                         {
+                          "type": "IF",
+                          "ms": 50,
+                          "note": "Ab Runde 2: steht da kein 'Metin' in der Leiste, ist das Ziel ein Monster/NPC am Weg",
+                          "cond": {
+                            "type": "VAR",
+                            "varName": "rounds",
+                            "op": ">=",
+                            "value": 2
+                          },
+                          "body": [
+                            {
+                              "type": "IF",
+                              "ms": 50,
+                              "cond": {
+                                "type": "VAR",
+                                "varName": "metinok",
+                                "op": "==",
+                                "value": 0
+                              },
+                              "body": [
+                                {
+                                  "type": "IF",
+                                  "ms": 50,
+                                  "note": "Metin noch zu sehen?",
+                                  "cond": {
+                                    "type": "GLOW",
+                                    "threshold": 0.0009,
+                                    "region": {
+                                      "x": 0.08,
+                                      "y": 0.2,
+                                      "w": 0.84,
+                                      "h": 0.55
+                                    },
+                                    "text": "Metin"
+                                  },
+                                  "body": [
+                                    {
+                                      "type": "LOG",
+                                      "text": "Ziel ist (noch) kein Metin - Metin erneut antippen"
+                                    },
+                                    {
+                                      "type": "TAP_IMAGE",
+                                      "cond": {
+                                        "type": "GLOW",
+                                        "region": {
+                                          "x": 0.08,
+                                          "y": 0.2,
+                                          "w": 0.84,
+                                          "h": 0.55
+                                        },
+                                        "threshold": 0.0009,
+                                        "text": "Metin"
+                                      },
+                                      "timeoutMs": 1000,
+                                      "value": 0,
+                                      "count": 2,
+                                      "ms": 500,
+                                      "note": "Steht still: Metin erneut doppelt antippen"
+                                    },
+                                    {
+                                      "type": "WAIT",
+                                      "ms": 400
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
                           "type": "ADD_VAR",
                           "name": "fr2",
                           "value": 1

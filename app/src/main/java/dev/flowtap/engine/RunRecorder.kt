@@ -75,6 +75,12 @@ object RunRecorder {
             cv.drawCircle(x * sc, y * sc, 14f, p)
             File(File(dir, curId), "treffer_$shots.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 55, it) }
         }
+        // Minikarte in voller Aufloesung (zum Pruefen der Metin-Punkte), nur bei den ersten drei Treffern
+        if (shots <= 3) runCatching {
+            val x0 = (0.86f * frame.width).toInt(); val y0 = (0.015f * frame.height).toInt()
+            val mm = Bitmap.createBitmap(frame, x0, y0, (0.13f * frame.width).toInt().coerceAtMost(frame.width - x0), (0.265f * frame.height).toInt().coerceAtMost(frame.height - y0))
+            File(File(dir, curId), "karte_$shots.png").outputStream().use { mm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     /** Fehlerstelle merken: Zeile plus verkleinerter Screenshot */
