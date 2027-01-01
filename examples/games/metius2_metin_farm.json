@@ -341,7 +341,7 @@
     {
       "name": "M2 Ziel pruefen",
       "module": true,
-      "description": "Setzt 'ziel' = 1, wenn oben die Ziel-Leiste steht (per Bild, oder ersatzweise per Text 'Metin' im Leistenbereich), sonst 0.",
+      "description": "Setzt 'ziel' = 1, wenn oben die Ziel-Leiste steht (per Bild, oder ersatzweise per Text 'Metin' im Leistenbereich), sonst 0. Dritte Stufe: 'Lv' in der obersten Leistenzeile - so bleibt die Leiste erkannt, wenn eine Server-Meldung (Spieler xy ist beigetreten) die untere Haelfte verdeckt.",
       "steps": [
         {
           "type": "SET_VAR",
@@ -390,6 +390,30 @@
                   "type": "SET_VAR",
                   "name": "ziel",
                   "value": 1
+                }
+              ],
+              "elseBody": [
+                {
+                  "type": "IF",
+                  "ms": 50,
+                  "note": "Leiste per 'Lv' in der obersten Zeile? (Server-Meldungen verdecken sonst die untere Haelfte der Leiste)",
+                  "cond": {
+                    "type": "TEXT",
+                    "text": "Lv",
+                    "region": {
+                      "x": 0.38,
+                      "y": 0.0,
+                      "w": 0.24,
+                      "h": 0.075
+                    }
+                  },
+                  "body": [
+                    {
+                      "type": "SET_VAR",
+                      "name": "ziel",
+                      "value": 1
+                    }
+                  ]
                 }
               ]
             }
