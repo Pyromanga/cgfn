@@ -311,8 +311,13 @@ class Engine(
                     setVar("blkworse", if (worse) 1 else 0)
                     lastBlockedX = blockedX; lastBlockedY = blockedY
                 } else { setVar("blk", 0); setVar("blkworse", 0); lastBlockedY = -1f }
-                val t = ts.firstOrNull() ?: run { RunRecorder.view(f, " (bestes Schild ${"%.2f".format(MetinDetector.lastBest)})"); return Hit(false, info = "kein Metin sichtbar") }
-                RunRecorder.shot((if (t.aura) "Metin-Aura" else "Metin-Schild ${"%.2f".format(t.score)}") + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)"), f, t.x, t.y)
+                // Minikarte: Metin-Punkte (nur Protokoll und Variablen mm/mmgrad/mmdist, noch ohne Einfluss auf den Ablauf)
+                val mm = runCatching { MetinDetector.minimapDots(f) }.getOrDefault(emptyList())
+                val mmTxt = if (mm.isEmpty()) "Karte: kein Punkt" else "Karte: " + mm.joinToString(" / ") { "${it.bearing.toInt()} Grad, Abstand ${"%.2f".format(it.dist)}" }
+                setVar("mm", mm.size)
+                mm.minByOrNull { it.dist }?.let { setVar("mmgrad", it.bearing.toInt()); setVar("mmdist", (it.dist * 100).toInt()) }
+                val t = ts.firstOrNull() ?: run { RunRecorder.view(f, " (bestes Schild ${"%.2f".format(MetinDetector.lastBest)}, $mmTxt)"); return Hit(false, info = "kein Metin sichtbar") }
+                RunRecorder.shot((if (t.aura) "Metin-Aura" else "Metin-Schild ${"%.2f".format(t.score)}") + (if (t.stoneFound) " -> Stein" else " (kein Stein gefunden, Schaetzung)") + ", $mmTxt", f, t.x, t.y)
                 Hit(true, t.x, t.y, if (t.aura) "Metin-Aura" else "Metin-Schild + Stein")
             }
             CondType.PIXEL -> {

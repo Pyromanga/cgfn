@@ -29,6 +29,81 @@ object MetinDetector {
     @Volatile var lastBest = 0f
     private const val SURE = 0.78f
 
+    /** Metin-Punkt auf der Minikarte: Abstand zum Spielerpfeil in Kartenradien (dx nach rechts, dy nach unten; Norden ist oben) */
+    data class MiniDot(val dx: Float, val dy: Float, val area: Float) {
+        /** Himmelsrichtung in Grad (0 = Norden, im Uhrzeigersinn) und Entfernung in Kartenradien */
+        val bearing: Float get() = ((Math.toDegrees(Math.atan2(dx.toDouble(), -dy.toDouble())) + 360.0) % 360.0).toFloat()
+        val dist: Float get() = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    }
+
+    /**
+     * Metins auf der Minikarte oben rechts: kleine, dunkle weinrote Punkte (ca. RGB 130/45/15, heller orange, wenn die Kamera in ihre Richtung
+     * schaut). Monster sind knallrot (bis 255/80/70) - deren Rand wird ausgeschlossen. Ein Metin direkt neben der Figur liegt unter dem Pfeil.
+     * Gearbeitet wird am unverkleinerten Bild (die Punkte sind nur wenige Pixel gross).
+     */
+    fun minimapDots(f: Bitmap): List<MiniDot> {
+        val w = f.width; val h = f.height
+        val x0 = (0.86f * w).toInt(); val x1 = (0.99f * w).toInt(); val y0 = (0.015f * h).toInt(); val y1 = (0.28f * h).toInt()
+        val cw = x1 - x0; val ch = y1 - y0
+        if (cw < 20 || ch < 20) return emptyList()
+        val px = IntArray(cw * ch); f.getPixels(px, 0, cw, x0, y0, cw, ch)
+        val dark = BooleanArray(cw * ch); val bright = BooleanArray(cw * ch)
+        val gold = BooleanArray(cw * ch)
+        var gn = 0; var gx = 0.0; var gy = 0.0
+        for (i in px.indices) {
+            val c = px[i]; val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+            if (r > 200 && g in 131..199 && b < 110 && r - b > 110) { gold[i] = true; gn++; gx += i % cw; gy += i / cw }
+            if (r in 105..205 && g in 28..100 && b <= 48 && r - g >= 50 && r - b >= 85) dark[i] = true
+            if (r > 225 && g < 125 && b < 115) bright[i] = true
+        }
+        if (gn < 20) return emptyList()
+        // Pfeil-Mitte: Schwerpunkt der Goldpixel, in einem zweiten Durchgang nur nahe am ersten Schwerpunkt (Rand-Zierde ausschliessen)
+        var ax = gx / gn; var ay = gy / gn
+        var n2 = 0; var sx = 0.0; var sy = 0.0
+        val near = 0.03 * w
+        for (i in gold.indices) if (gold[i]) { val x = (i % cw).toDouble(); val y = (i / cw).toDouble(); if (Math.hypot(x - ax, y - ay) < near) { n2++; sx += x; sy += y } }
+        if (n2 < 15) return emptyList()
+        ax = sx / n2; ay = sy / n2
+        val R = 0.052f * w
+        val sc = w / 2576f
+        val rb = maxOf(2, (3 * sc).toInt())
+        val seen = BooleanArray(cw * ch)
+        val out = ArrayList<MiniDot>()
+        val stack = IntArray(cw * ch)
+        for (start in dark.indices) {
+            if (!dark[start] || seen[start]) continue
+            var sp = 0; stack[sp++] = start; seen[start] = true
+            val comp = ArrayList<Int>()
+            while (sp > 0) {
+                val i = stack[--sp]; comp.add(i)
+                val x = i % cw; val y = i / cw
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    val nx = x + dx; val ny = y + dy
+                    if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue
+                    val j = ny * cw + nx
+                    if (dark[j] && !seen[j]) { seen[j] = true; stack[sp++] = j }
+                }
+            }
+            val area = comp.size / (sc * sc)
+            if (area < 20f || area > 220f) continue
+            var cx = 0.0; var cy = 0.0; var nb = 0
+            for (i in comp) {
+                val x = i % cw; val y = i / cw; cx += x; cy += y
+                loop@ for (yy in (y - rb)..(y + rb)) for (xx in (x - rb)..(x + rb)) {
+                    if (xx < 0 || yy < 0 || xx >= cw || yy >= ch) continue
+                    if (bright[yy * cw + xx]) { nb++; break@loop }
+                }
+            }
+            if (nb.toFloat() / comp.size > 0.25f) continue        // Rand eines knallroten Monsterpunkts
+            cx /= comp.size; cy /= comp.size
+            val d = Math.hypot(cx - ax, cy - ay)
+            if (d > R) continue
+            out.add(MiniDot(((cx - ax) / R).toFloat(), ((cy - ay) / R).toFloat(), area))
+        }
+        return out
+    }
+
     /** Feuer-Aura um einen Metin-Stein: Schwerpunkt (Bildpixel) und Flaeche als Anteil am Bild */
     data class Blob(val x: Float, val y: Float, val area: Float)
 
