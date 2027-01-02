@@ -139,17 +139,23 @@ class ShopScanner(private val g: ShopHost, private val maxShops: Int, private va
         return if (b.isEmpty()) null else 0.99f * H - b.average().toFloat()
     }
 
-    /** Item-Popup schliessen: nur ueber das X (Iptal tut nichts); getippt wird nur, solange es auf einem frischen Bild noch offen ist */
-    private suspend fun closePopup(ls: List<Pair<String, Pair<Float, Float>>>, nameY: Float?) {
-        val y0 = popupXY(ls) ?: nameY ?: (0.275f * H)
-        val ys = listOf(y0, y0 + 0.012f * H, y0 - 0.012f * H)
-        for (y in ys) {
-            g.tap(0.601f * W, y)
-            g.pause(350)
+    /**
+     * Item-Popup schliessen: den X-Knopf als Bild suchen (Vorlage popup_x) und nur tippen, wenn er gefunden wurde - nie blind raten.
+     * "Iptal" schliesst nichts; die Hoehe des X haengt von der Zahl der Boni ab.
+     */
+    private suspend fun closePopup(@Suppress("UNUSED_PARAMETER") ls: List<Pair<String, Pair<Float, Float>>>, @Suppress("UNUSED_PARAMETER") nameY: Float?) {
+        val tpl = dev.flowtap.data.Store.asset("popup_x")
+        for (i in 0 until 3) {
             g.invalidate()
             if (!isPopup(g.lines(popupReg))) return
+            val f = g.frame()
+            val p = if (f != null && tpl != null) InventoryVision.findPopupX(f, tpl) else null
+            if (p == null) { g.fail("Shop: X-Knopf des Popups nicht im Bild - es wird nichts blind getippt"); return }
+            g.tap(p.first, p.second)
+            g.pause(400)
         }
-        g.fail("Shop: Item-Popup liess sich nicht schliessen")
+        g.invalidate()
+        if (isPopup(g.lines(popupReg))) g.fail("Shop: Item-Popup liess sich nicht schliessen")
     }
 
     private suspend fun closeWindow() {

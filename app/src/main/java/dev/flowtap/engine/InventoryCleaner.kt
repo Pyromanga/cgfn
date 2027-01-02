@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import dev.flowtap.data.Store
 import dev.flowtap.model.Region
 import org.opencv.android.Utils
+import org.opencv.core.Core
 import org.opencv.core.Mat
 import org.opencv.imgproc.Imgproc
 
@@ -23,6 +24,27 @@ interface InventoryHost {
 
 /** Bildauswertung der Inventarplaetze (Raster 6 x 8, relativ zum Fenstertitel "Inventar") */
 object InventoryVision {
+    /**
+     * X-Knopf eines Item-Popups als Bild suchen (Vorlage popup_x, 18x18 Pixel bei 720 px Bildbreite). Der Knopf sitzt immer bei ca. 60 % der Breite,
+     * aber je nach Anzahl der Boni auf anderer Hoehe. Gibt die Mitte in Bildpixeln zurueck - oder null, dann wird NICHT geraten
+     * (ein blinder Tipp koennte "Ausruesten" oder "Fallen lassen" treffen).
+     */
+    fun findPopupX(f: Bitmap, tpl: Bitmap): Pair<Float, Float>? {
+        Vision.ensure()
+        val sc = 720f / f.width
+        val sm = Bitmap.createScaledBitmap(f, 720, (f.height * sc).toInt().coerceAtLeast(1), true)
+        val a = Mat(); val b = Mat(); val g = Mat(); val t = Mat(); val res = Mat()
+        Utils.bitmapToMat(sm, a); Imgproc.cvtColor(a, g, Imgproc.COLOR_RGBA2GRAY)
+        Utils.bitmapToMat(tpl, b); Imgproc.cvtColor(b, t, Imgproc.COLOR_RGBA2GRAY)
+        val x0 = (0.575f * g.cols()).toInt(); val x1 = (0.63f * g.cols()).toInt(); val y0 = (0.02f * g.rows()).toInt(); val y1 = (0.92f * g.rows()).toInt()
+        val roi = g.submat(y0, y1, x0, x1)
+        Imgproc.matchTemplate(roi, t, res, Imgproc.TM_CCOEFF_NORMED)
+        val mm = Core.minMaxLoc(res)
+        val out = if (mm.maxVal >= 0.78) Pair((x0 + mm.maxLoc.x.toFloat() + t.cols() / 2f) / sc, (y0 + mm.maxLoc.y.toFloat() + t.rows() / 2f) / sc) else null
+        listOf(a, b, g, t, res, roi).forEach { it.release() }
+        return out
+    }
+
     /** Inventarplatz als Bild (Mitte fx/fy und Platzgroesse pw/ph in Bruchteilen) */
     fun slotCrop(f: Bitmap, fx: Float, fy: Float, pw: Float, ph: Float): Bitmap? {
         val x0 = ((fx - pw * 0.42f) * f.width).toInt().coerceIn(0, f.width - 2)
@@ -197,10 +219,7 @@ class InventoryCleaner(private val g: InventoryHost) {
             // Nur Zeilen IM Popup auswerten: zwischen der Titelzeile (hoechstens 0,62 H ueber "Fallen lassen") und dem Knopf. Der Chat darunter
             // (z. B. Handelsnachrichten mit "[Ebenholzohrringe +8]") scheint durch und hat sonst Items faelschlich "behalten" lassen.
             val popupLines = lines.filter { it.second.second in (fall.second.second - 0.62f * H)..(fall.second.second + 0.015f * H) && it.second.first in 0.33f * W..0.67f * W }
-            // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts; die Hoehe des Popups haengt von den Boni ab,
-            // deshalb zuerst die oberste Popup-Zeile versuchen, danach feste Schaetzwerte
-            val topY = popupLines.minByOrNull { it.second.second }?.second?.second
-            val xs = listOfNotNull(topY, fall.second.second - 0.47f * H, fall.second.second - 0.54f * H, fall.second.second - 0.37f * H, fall.second.second - 0.30f * H)
+            // Item-Name steht im oberen Teil des Popups (Mitte)
             val named = popupLines.filter { it.second.second < fall.second.second - 0.25f * H }
             val hit = (named + popupLines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
             // Blauer Bonus ("Chance auf EXP-Bonus / doppeltes Yang / doppelte Gegenstaende"): solche Items immer behalten
@@ -211,7 +230,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
                 g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
-                ensureClosed(xs)
+                if (!ensureClosed()) return null
                 val bn = Txt.norm(named.firstOrNull()?.first ?: "")
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { bn.contains(it.key) }?.value ?: 1) - 1)
                 lastRow[c] = r
@@ -219,7 +238,7 @@ class InventoryCleaner(private val g: InventoryHost) {
             }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
                 g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
-                ensureClosed(xs)
+                if (!ensureClosed()) return null
                 continue
             }
             if (hit != null) {
@@ -238,7 +257,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                         }
                     }
                 }
-                ensureClosed(xs)
+                if (!ensureClosed()) return null
                 val hn = Txt.norm(hit.first)
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
             } else {
@@ -259,7 +278,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                     g.pause(550)
                 }
                 // Nach dem Droppen muss alles zu sein, sonst liest der naechste Platz das alte Popup (und "behaelt" faelschlich)
-                ensureClosed(xs)
+                if (!ensureClosed()) return null
             }
         }
         g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")
@@ -271,14 +290,23 @@ class InventoryCleaner(private val g: InventoryHost) {
         return g.lines(Region(0.25f, 0.10f, 0.50f, 0.78f)).any { val t = Txt.norm(it.first); t.contains("fallenlassen") || t.contains("wertvoll") }
     }
 
-    /** Item-Popup per X schliessen und mit frischem Bild pruefen; getippt wird nur, solange es noch offen ist */
-    private suspend fun ensureClosed(ys: List<Float>) {
+    /**
+     * Item-Popup schliessen: den X-Knopf als Bild suchen und nur tippen, wenn er gefunden wurde (nie blind).
+     * Gibt false zurueck, wenn das Popup offen bleibt - dann bricht das Aufraeumen ab, statt auf einem offenen Popup weiterzutippen.
+     */
+    private suspend fun ensureClosed(): Boolean {
         g.pause(250)
-        for (y in ys) {
-            if (!popupOpen()) return
-            g.tap(0.603f * g.width, y); g.pause(350)
+        val tpl = Store.asset("popup_x")
+        for (i in 0 until 3) {
+            if (!popupOpen()) return true
+            g.invalidate()
+            val f = g.frame()
+            val p = if (f != null && tpl != null) InventoryVision.findPopupX(f, tpl) else null
+            if (p == null) { g.fail("Inventar: X-Knopf des Popups nicht im Bild - es wird nichts blind getippt"); return false }
+            g.tap(p.first, p.second); g.pause(400)
         }
-        if (popupOpen()) g.fail("Inventar: Popup liess sich nicht schliessen")
+        if (popupOpen()) { g.fail("Inventar: Popup liess sich nicht schliessen"); return false }
+        return true
     }
 
 }
