@@ -105,7 +105,7 @@ object MetinDetector {
     }
 
     /** Feuer-Aura um einen Metin-Stein: Schwerpunkt (Bildpixel) und Flaeche als Anteil am Bild */
-    data class Blob(val x: Float, val y: Float, val area: Float)
+    data class Blob(val x: Float, val y: Float, val area: Float, val sx: Float = -1f, val sy: Float = -1f, val dark: Float = 0f)
 
     /**
      * Die orange/gelbe Feuer-Aura ist das zuverlaessigste Merkmal eines Metins (das Schild ist klein und wird von Menschen, Meldungen und
@@ -142,7 +142,23 @@ object MetinDetector {
             if (area < 0.0008f) continue
             val cx = cen.get(i, 0)[0].toFloat() / w; val cy = cen.get(i, 1)[0].toFloat() / h
             if (kotlin.math.abs(cx - 0.49f) < 0.08f && kotlin.math.abs(cy - 0.54f) < 0.13f) continue   // Spielerfigur
-            out.add(Blob(cx * b.width, cy * b.height, area))
+            // Stein = dunkler, farbarmer Koerper in/unter der Aura. Sand-Glanz, Spielerleuchten u. ae. haben keinen.
+            val bx = st.get(i, Imgproc.CC_STAT_LEFT)[0].toInt(); val by = st.get(i, Imgproc.CC_STAT_TOP)[0].toInt()
+            val bw2 = st.get(i, Imgproc.CC_STAT_WIDTH)[0].toInt(); val bh2 = st.get(i, Imgproc.CC_STAT_HEIGHT)[0].toInt()
+            val ex0 = (bx - bw2 / 4).coerceAtLeast(0); val ex1 = (bx + bw2 + bw2 / 4).coerceAtMost(w)
+            val ey0 = (by - bh2 / 4).coerceAtLeast(0); val ey1 = (by + bh2 + bh2 / 2).coerceAtMost(h)
+            var dn = 0; var dsx = 0L; var dsy = 0L; var tot = 0
+            for (yy in ey0 until ey1) for (xx in ex0 until ex1) {
+                val fx = xx / w.toFloat(); val fy = yy / h.toFloat()
+                if (fx in 0.45f..0.58f && fy in 0.42f..0.78f) continue      // Spielerfigur/Reittier ist auch dunkel
+                tot++
+                val c = px[yy * w + xx]; val r = (c shr 16) and 255; val g = (c shr 8) and 255; val bl = c and 255
+                val lum = (r * 30 + g * 59 + bl * 11) / 100
+                if (lum < 80 && maxOf(r, g, bl) - minOf(r, g, bl) < 50) { dn++; dsx += xx; dsy += yy }
+            }
+            val df = if (tot > 0) dn.toFloat() / tot else 0f
+            if (dn >= 80 && df >= 0.03f) out.add(Blob(cx * b.width, cy * b.height, area, dsx.toFloat() / dn / w * b.width, dsy.toFloat() / dn / h * b.height, df))
+            else out.add(Blob(cx * b.width, cy * b.height, area, -1f, -1f, df))
         }
         listOf(m, k, lab, st, cen).forEach { it.release() }
         return out
@@ -154,6 +170,8 @@ object MetinDetector {
         val used = BooleanArray(blobs.size)
         val out = ArrayList<Target>()
         fun add(px: Float, py: Float, sc: Float, stone: Boolean, lx: Float, ly: Float, aura: Boolean) {
+            // nie auf die eigene Spielfigur tippen (steht immer in Bildmitte)
+            if (kotlin.math.abs(px - 0.5f * f.width) < 0.03f * f.width && kotlin.math.abs(py - 0.60f * f.height) < 0.09f * f.height) return
             if (blocked(px, py)) onBlocked(px, py) else out.add(Target(px, py, sc, stone, lx, ly, aura))
         }
         // 1) Schilder. Mit Aura darunter: sicher. Ohne Aura nur bei starkem Schild-Wert (in Menschenmengen passt die Form auch auf rote Monsternamen).
@@ -163,7 +181,7 @@ object MetinDetector {
             }.minByOrNull { kotlin.math.abs(blobs[it].x - lb.first) }
             if (bi != null) {
                 used[bi] = true
-                add(blobs[bi].x, blobs[bi].y + 0.04f * f.height, maxOf(lb.third, 0.86f), true, lb.first, lb.second, true)
+                add(if (blobs[bi].sx >= 0) blobs[bi].sx else blobs[bi].x, if (blobs[bi].sx >= 0) blobs[bi].sy else blobs[bi].y + 0.04f * f.height, maxOf(lb.third, 0.86f), true, lb.first, lb.second, true)
                 continue
             }
             if (lb.third < 0.80f) continue
@@ -175,8 +193,8 @@ object MetinDetector {
         }
         // 2) Grosse Aura ohne lesbares Schild (Schild verdeckt / zu klein): reicht allein
         for (i in blobs.indices) {
-            if (used[i] || blobs[i].area < 0.0014f) continue
-            add(blobs[i].x, blobs[i].y + 0.04f * f.height, 0.86f, true, blobs[i].x, blobs[i].y - 0.10f * f.height, true)
+            if (used[i] || blobs[i].area < 0.0014f || blobs[i].sx < 0f) continue      // ohne dunklen Stein darunter keine Aura allein
+            add(blobs[i].sx, blobs[i].sy, 0.86f, true, blobs[i].x, blobs[i].y - 0.10f * f.height, true)
         }
         return out.sortedBy { kotlin.math.abs(it.x - f.width / 2f) }
     }
