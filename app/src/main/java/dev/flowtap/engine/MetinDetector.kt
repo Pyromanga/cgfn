@@ -41,6 +41,30 @@ object MetinDetector {
      * schaut). Monster sind knallrot (bis 255/80/70) - deren Rand wird ausgeschlossen. Ein Metin direkt neben der Figur liegt unter dem Pfeil.
      * Gearbeitet wird am unverkleinerten Bild (die Punkte sind nur wenige Pixel gross).
      */
+    /** Blickrichtung der Kamera = Richtung der Pfeilspitze auf der Minikarte (0 = Norden, im Uhrzeigersinn), null wenn kein Pfeil erkannt */
+    fun minimapHeading(f: Bitmap): Int? {
+        val w = f.width; val h = f.height
+        val x0 = (0.86f * w).toInt(); val x1 = (0.99f * w).toInt(); val y0 = (0.015f * h).toInt(); val y1 = (0.28f * h).toInt()
+        val cw = x1 - x0; val ch = y1 - y0
+        if (cw < 20 || ch < 20) return null
+        val px = IntArray(cw * ch); f.getPixels(px, 0, cw, x0, y0, cw, ch)
+        val xs = ArrayList<Int>(); val ys = ArrayList<Int>()
+        for (i in px.indices) {
+            val c = px[i]; val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+            if (r > 200 && g in 131..199 && b < 110 && r - b > 110) { xs.add(i % cw); ys.add(i / cw) }
+        }
+        if (xs.size < 20) return null
+        var ax = xs.average(); var ay = ys.average()
+        val near = 0.03 * w
+        val idx = xs.indices.filter { Math.hypot(xs[it] - ax, ys[it] - ay) < near }
+        if (idx.size < 15) return null
+        ax = idx.map { xs[it] }.average(); ay = idx.map { ys[it] }.average()
+        // Spitze = entferntester Goldpixel von der Pfeilmitte
+        val tip = idx.maxByOrNull { Math.hypot(xs[it] - ax, ys[it] - ay) } ?: return null
+        val deg = Math.toDegrees(Math.atan2(xs[tip] - ax, -(ys[tip] - ay)))
+        return ((deg + 360) % 360).toInt()
+    }
+
     fun minimapDots(f: Bitmap): List<MiniDot> {
         val w = f.width; val h = f.height
         val x0 = (0.86f * w).toInt(); val x1 = (0.99f * w).toInt(); val y0 = (0.015f * h).toInt(); val y1 = (0.28f * h).toInt()

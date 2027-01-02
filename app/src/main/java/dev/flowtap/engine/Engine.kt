@@ -82,6 +82,7 @@ class Engine(
     /** Liegt der Punkt unter Bedienelementen (Joystick, Knoepfe, Minimap, Chat), kann man dort nicht aufs Spielfeld tippen */
     // Schilder mit mittlerem Wert (unter 0,86) per Text gegenpruefen: in Menschenmengen passt die Bildsuche auch auf rote Monsternamen ("Wilder Infanterist")
     private val labelCache = ArrayList<Triple<Float, Float, Pair<Long, Boolean>>>()
+    private var lastHdg = -1
     private suspend fun verifyLabels(f: Bitmap, ts: List<MetinDetector.Target>): List<MetinDetector.Target> {
         val now = SystemClock.elapsedRealtime()
         labelCache.removeAll { now - it.third.first > 4000 }
@@ -473,7 +474,13 @@ class Engine(
                 Live.ripple(s.x, s.y)
                 dev.swipe(jit(s.x * w, w), jit(s.y * h, h), jit(s.x2 * w, w), jit(s.y2 * h, h), rj(s.holdMs, root.timingJitterPct))
                 invalidate()
-                log("Wischen")
+                // Eichung: Blickrichtung laut Minikarte-Pfeil nach dem Wischen (Grad pro Wischweite ermitteln)
+                val hd = runCatching { delay(350); frame()?.let { MetinDetector.minimapHeading(it) } }.getOrNull()
+                if (hd != null) {
+                    val d = if (lastHdg >= 0) ((hd - lastHdg + 540) % 360) - 180 else 0
+                    log("Wischen (Blick $hd Grad, Aenderung ${if (d >= 0) "+" else ""}$d, Wischweite ${"%.2f".format(Math.abs(s.x2 - s.x))})")
+                    lastHdg = hd; setVar("hdg", hd)
+                } else log("Wischen")
                 post(s)
             }
             StepType.TAP_IMAGE -> {
