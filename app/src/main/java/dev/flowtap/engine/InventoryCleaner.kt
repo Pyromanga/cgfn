@@ -194,18 +194,24 @@ class InventoryCleaner(private val g: InventoryHost) {
                 continue
             }
             noPopup = 0; lastRow[c] = r
-            // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts
-            val named = lines.filter { it.second.second < fall.second.second - 0.25f * H && it.second.first in 0.30f * W..0.70f * W }
-            val hit = (named + lines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
+            // Nur Zeilen IM Popup auswerten: zwischen der Titelzeile (hoechstens 0,62 H ueber "Fallen lassen") und dem Knopf. Der Chat darunter
+            // (z. B. Handelsnachrichten mit "[Ebenholzohrringe +8]") scheint durch und hat sonst Items faelschlich "behalten" lassen.
+            val popupLines = lines.filter { it.second.second in (fall.second.second - 0.62f * H)..(fall.second.second + 0.015f * H) && it.second.first in 0.33f * W..0.67f * W }
+            // Item-Name steht im oberen Teil des Popups (Mitte), X-Knopf in derselben Zeile rechts; die Hoehe des Popups haengt von den Boni ab,
+            // deshalb zuerst die oberste Popup-Zeile versuchen, danach feste Schaetzwerte
+            val topY = popupLines.minByOrNull { it.second.second }?.second?.second
+            val xs = listOfNotNull(topY, fall.second.second - 0.47f * H, fall.second.second - 0.54f * H, fall.second.second - 0.37f * H, fall.second.second - 0.30f * H)
+            val named = popupLines.filter { it.second.second < fall.second.second - 0.25f * H }
+            val hit = (named + popupLines.filter { it !in named }).firstOrNull { l -> val t = Txt.norm(l.first); keep.any { Txt.fuzzyHas(t, it) } }
             // Blauer Bonus ("Chance auf EXP-Bonus / doppeltes Yang / doppelte Gegenstaende"): solche Items immer behalten
             // Nur eine BLAUE Zeile mit dem Bonus-Text zaehlt (normale Werte wie "+8 %" sind weiss/gruen)
         val shot = g.frame()
-        if (hit == null && bonus.isNotEmpty() && shot != null && lines.any { l -> val t = Txt.norm(l.first); bonus.any { Txt.fuzzyHas(t, it) } && InventoryVision.blueText(shot, l.second.first, l.second.second) >= 250 }) {
+        if (hit == null && bonus.isNotEmpty() && shot != null && popupLines.any { l -> val t = Txt.norm(l.first); bonus.any { Txt.fuzzyHas(t, it) } && InventoryVision.blueText(shot, l.second.first, l.second.second) >= 250 }) {
                 kept++
                 val titleY = named.filter { it.second.second >= fall.second.second - 0.62f * H }.minByOrNull { it.second.second }?.second?.second
                     ?: (fall.second.second - 0.54f * H)
                 g.log("Inventar: behalten (Bonus) \"${(named.firstOrNull()?.first ?: "?").take(24)}\"")
-                ensureClosed(listOf(titleY, fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
+                ensureClosed(xs)
                 val bn = Txt.norm(named.firstOrNull()?.first ?: "")
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { bn.contains(it.key) }?.value ?: 1) - 1)
                 lastRow[c] = r
@@ -213,7 +219,7 @@ class InventoryCleaner(private val g: InventoryHost) {
             }
             if (hit == null && named.none { Txt.norm(it.first).length >= 4 }) {
                 g.log("Platz ${c + 1}/${r + 1}: Name nicht lesbar - nicht gedroppt")
-                ensureClosed(listOf(named.firstOrNull()?.second?.second ?: (fall.second.second - 0.37f * H), fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
+                ensureClosed(xs)
                 continue
             }
             if (hit != null) {
@@ -232,7 +238,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                         }
                     }
                 }
-                ensureClosed(listOf(if (hit in named) hit.second.second else (named.firstOrNull()?.second?.second ?: (fall.second.second - 0.54f * H)), fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
+                ensureClosed(xs)
                 val hn = Txt.norm(hit.first)
                 skipUntil[c] = r + ((TALL.entries.firstOrNull { hn.contains(it.key) }?.value ?: 1) - 1)
             } else {
@@ -253,7 +259,7 @@ class InventoryCleaner(private val g: InventoryHost) {
                     g.pause(550)
                 }
                 // Nach dem Droppen muss alles zu sein, sonst liest der naechste Platz das alte Popup (und "behaelt" faelschlich)
-                ensureClosed(listOf(fall.second.second - 0.54f * H, fall.second.second - 0.37f * H))
+                ensureClosed(xs)
             }
         }
         g.log("Inventar Tab $tab aufgeraeumt: $dropped gedroppt, $kept behalten")
